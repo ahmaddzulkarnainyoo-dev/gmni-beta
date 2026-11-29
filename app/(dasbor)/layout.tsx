@@ -17,6 +17,7 @@ const MENU_DASBOR: Array<{ label: string; href: string }> = [
   { label: "Pesan", href: "/dasbor/pesan" },
   { label: "Notifikasi", href: "/dasbor/notifikasi" },
   { label: "Pencapaian", href: "/dasbor/pencapaian" },
+  { label: "Radar Narasi", href: "/dasbor/radar" },
   { label: "Pengaturan", href: "/dasbor/pengaturan" },
 ];
 
@@ -51,7 +52,9 @@ export default async function DasborLayout({
     () => prisma.notifikasi.count({ where: { userId: user.id, dibaca: false } }),
     0,
   );
-  const menu: ItemMenuDasbor[] = MENU_DASBOR.map((m) =>
+  const menu: ItemMenuDasbor[] = MENU_DASBOR
+    .filter((m) => m.href !== "/dasbor/radar" || user.permissions.includes("radar.gunakan"))
+    .map((m) =>
     m.href === "/dasbor/notifikasi" ? { ...m, lencana: belumDibaca } : m,
   );
 

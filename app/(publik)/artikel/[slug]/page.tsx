@@ -14,6 +14,8 @@ import { TombolApresiasi } from "@/components/publik/TombolApresiasi";
 import { SelectionShareToolbar } from "@/components/publik/SelectionShareToolbar";
 import { TombolBookmark } from "@/components/publik/TombolBookmark";
 import { estimasiWaktuBaca } from "@/lib/reading-time";
+import { PengalamanBacaArtikel } from "@/components/publik/PengalamanBacaArtikel";
+import { HeroGambarArtikel } from "@/components/publik/HeroGambarArtikel";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +104,9 @@ export default async function HalamanArtikel({
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
         <article className="min-w-0">
           <header>
+          <div className="mt-4 mb-6">
+            <HeroGambarArtikel src={artikel.gambarUtama} judul={artikel.judul} preload />
+          </div>
         <Link
           href={`/berita/${artikel.kategori.slug}`}
           className="inline-block"
@@ -142,14 +147,16 @@ export default async function HalamanArtikel({
 
       <div className="mt-6 flex flex-wrap items-center gap-2 border-y-2 border-hitam-900 py-3">
         <TombolApresiasi artikelId={artikel.id} />
-        <TombolBagikan judul={artikel.judul} url={urlArtikel} />
+        <TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} />
         <TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} />
       </div>
 
-      <div
-        className="konten-artikel mt-8"
-        dangerouslySetInnerHTML={{ __html: artikel.konten }}
-      />
+      <PengalamanBacaArtikel>
+        <div
+          className="konten-artikel mt-8"
+          dangerouslySetInnerHTML={{ __html: artikel.konten }}
+        />
+      </PengalamanBacaArtikel>
 
       <SelectionShareToolbar judul={artikel.judul} penulis={byline.nama} url={urlArtikel} />
 

@@ -1,25 +1,31 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { BATAS_ISI_PESAN } from "@/lib/dm";
-
+import { hitungDisappearAt } from "@/lib/e2ee-klien";
 type PengirimRingkas = { id: string; namaLengkap: string; username: string };
 type PesanItem = {
   id: string;
   isi: string;
-  status: "TERKIRIM" | "DIBACA";
+  status: "TERKIRIM" | "DIBACA" | "DIHAPUS";
   tanggal: string;
   pengirimId: string;
   pengirim: PengirimRingkas;
+  nonce?: string | null;
+  algoritma?: "NONE" | "AES_GCM";
+  diubahAt?: string | null;
 };
 
-/** Form kirim pesan: textarea + counter + Enter-kirim (blueprint 8.5). */
+/** Form kirim pesan: textarea + counter + Enter-kirim (blueprint 8.5).
+ * Jika `kunciAes` disediakan, pesan dienkripsi AES-GCM di browser sebelum
+ * dikirim ke server (E2EE Fase 1). */
 export function FormKirimPesan({
   percakapanId,
   userId,
   onTerkirim,
   nonaktif,
   modeTemp = false,
+  kunciAes,
 }: {
   percakapanId: string | null;
   userId: string;
@@ -31,13 +37,16 @@ export function FormKirimPesan({
    * (MulaiPercakapanBaru) yang mem-POST { penerimaId, isi } via onTerkirim.
    */
   modeTemp?: boolean;
+  /** Kunci simetri AES-GCM untuk E2EE (opsional; bila ada, pesan dienkripsi). */
+  kunciAes?: CryptoKey | null;
 }) {
   const [isi, setIsi] = useState("");
   const [memuat, setMemuat] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
+  const [disappearMenit, setDisappearMenit] = useState(0);
   const optimisId = useRef(0);
 
-  async function kirim() {
+  const kirim = useCallback(async () => {
     const teks = isi.trim();
     if (!teks || memuat || !percakapanId || nonaktif) return;
     if (teks.length > BATAS_ISI_PESAN) {
@@ -64,10 +73,28 @@ export function FormKirimPesan({
       return;
     }
     try {
+      let body: Record<string, unknown> = { percakapanId };
+      if (disappearMenit > 0) {
+        body.disappearAt = hitungDisappearAt(disappearMenit);
+      }
+      if (kunciAes) {
+        // E2EE: enkripsi di browser sebelum kirim.
+        const { ciphertextB64, nonceB64 } = await (
+          await import("@/lib/e2ee-klien")
+        ).enkripsiPesan(teks, kunciAes);
+        body = {
+          percakapanId,
+          enkripsiCiphertext: ciphertextB64,
+          enkripsiNonce: nonceB64,
+          enkripsiAlgoritma: "AES_GCM",
+        };
+      } else {
+        body.isi = teks;
+      }
       const res = await fetch("/api/pesan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ percakapanId, isi: teks }),
+        body: JSON.stringify(body),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -85,7 +112,7 @@ export function FormKirimPesan({
     } finally {
       setMemuat(false);
     }
-  }
+  }, [isi, memuat, percakapanId, nonaktif, modeTemp, disappearMenit, kunciAes, userId, onTerkirim]);
 
   return (
     <div className="border-t-2 border-hitam-900 bg-white p-3">
@@ -109,7 +136,7 @@ export function FormKirimPesan({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                kirim();
+                void kirim();
               }
             }}
             placeholder={
@@ -132,6 +159,32 @@ export function FormKirimPesan({
       <p className="mt-1 text-right font-mono text-[10px] uppercase tracking-widest text-hitam-400">
         {isi.length}/{BATAS_ISI_PESAN}
       </p>
+      {kunciAes && (
+        <p className="mt-1 text-right font-mono text-[10px] uppercase tracking-widest text-gmnimerah-600">
+          E2EE aktif
+        </p>
+      )}
+      <div className="mt-2 flex items-center gap-2">
+        <label className="text-[10px] font-mono uppercase tracking-widest text-hitam-500 shrink-0">
+          Hilang otomatis
+        </label>
+        <select
+          value={disappearMenit}
+          onChange={(e) => setDisappearMenit(Number(e.target.value))}
+          disabled={memuat || nonaktif || !percakapanId}
+          className="text-[10px] font-mono border border-hitam-900 bg-kertas-100 px-2 py-1 rounded text-hitam-900 disabled:opacity-50"
+        >
+          <option value={0}>Matikan</option>
+          <option value={60}>1 jam</option>
+          <option value={1440}>24 jam</option>
+          <option value={10080}>7 minggu</option>
+        </select>
+        {disappearMenit > 0 && (
+          <span className="text-[10px] font-mono text-gmnimerah-600">
+            pesan akan menghapus dirinya
+          </span>
+        )}
+      </div>
     </div>
   );
 }

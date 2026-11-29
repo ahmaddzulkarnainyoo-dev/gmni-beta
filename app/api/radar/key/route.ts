@@ -1,0 +1,88 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getRadarAccess } from "@/lib/radar-access";
+import {
+  enkripsiApiKey,
+  PROVIDER_AI_RADAR,
+  providerAiValid,
+  ujiKoneksiAi,
+} from "@/lib/ai-keys";
+import { pesanRadar } from "@/lib/radar-errors";
+import { lewatRateLimit } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
+
+function balasanAkses(status: number) {
+  return NextResponse.json(
+    { error: status === 401 ? "Sesi tidak aktif." : "Tidak memiliki izin Radar." },
+    { status },
+  );
+}
+
+export async function GET() {
+  const access = await getRadarAccess();
+  if (!access.user) return balasanAkses(access.status);
+  const key = await prisma.aiApiKey.findUnique({
+    where: { userId: access.user.id },
+    select: { provider: true, model: true, updatedAt: true },
+  });
+  return NextResponse.json({
+    hasKey: Boolean(key),
+    provider: key?.provider ?? null,
+    model: key?.model ?? null,
+    updatedAt: key?.updatedAt.toISOString() ?? null,
+    providers: Object.entries(PROVIDER_AI_RADAR).map(([id, value]) => ({
+      id,
+      ...value,
+    })),
+  });
+}
+
+export async function POST(request: Request) {
+  const access = await getRadarAccess();
+  if (!access.user) return balasanAkses(access.status);
+  if (!lewatRateLimit(`radar-key:${access.user.id}`, 4, 60_000)) {
+    return NextResponse.json({ error: "Terlalu banyak uji key. Coba lagi sebentar." }, { status: 429 });
+  }
+
+  try {
+    const body = (await request.json()) as {
+      provider?: unknown;
+      model?: unknown;
+      apiKey?: unknown;
+    };
+    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const model = typeof body.model === "string" ? body.model.trim() : "";
+    if (
+      !providerAiValid(body.provider) ||
+      !apiKey || apiKey.length > 500 ||
+      !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)
+    ) {
+      return NextResponse.json({ error: "Provider, model, atau API key tidak valid." }, { status: 400 });
+    }
+
+    const encryptedKey = enkripsiApiKey(apiKey);
+    try {
+      await ujiKoneksiAi(body.provider, model, apiKey);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "AI_UNAVAILABLE";
+      return NextResponse.json({ error: pesanRadar(code) }, { status: 422 });
+    }
+    await prisma.aiApiKey.upsert({
+      where: { userId: access.user.id },
+      update: { encryptedKey, provider: body.provider, model },
+      create: { userId: access.user.id, encryptedKey, provider: body.provider, model },
+    });
+    return NextResponse.json({ ok: true, hasKey: true, provider: body.provider, model });
+  } catch (error) {
+    console.error("[radar/key] Gagal menyimpan konfigurasi:", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json({ error: "Pengaturan AI gagal disimpan. Periksa konfigurasi server." }, { status: 500 });
+  }
+}
+
+export async function DELETE() {
+  const access = await getRadarAccess();
+  if (!access.user) return balasanAkses(access.status);
+  await prisma.aiApiKey.deleteMany({ where: { userId: access.user.id } });
+  return NextResponse.json({ ok: true, hasKey: false });
+}

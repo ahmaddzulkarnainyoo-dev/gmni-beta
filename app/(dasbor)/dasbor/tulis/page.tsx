@@ -65,6 +65,7 @@ export default async function HalamanTulis({
         kategoriId: string;
         visibilitasPenulis: "ASLI" | "SAMARAN" | "REDAKSI";
         namaTampilanKustom: string | null;
+        gambarUtama: string | null;
         status: StatusArtikel;
         catatanRevisi: string | null;
         tagIds: string[];
@@ -93,6 +94,7 @@ export default async function HalamanTulis({
         kategoriId: draf.kategoriId,
         visibilitasPenulis: draf.visibilitasPenulis,
         namaTampilanKustom: draf.namaTampilanKustom,
+        gambarUtama: draf.gambarUtama ?? null,
         status: draf.status,
         catatanRevisi: draf.catatanRevisi,
         tagIds: draf.tags.map((t) => t.tagId),
@@ -117,6 +119,7 @@ export default async function HalamanTulis({
         artikel={artikel ?? undefined}
         kategori={kategori}
         tags={tags}
+        pemilikId={user.id}
       />
     </div>
   );

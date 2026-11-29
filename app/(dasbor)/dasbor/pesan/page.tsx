@@ -35,6 +35,7 @@ export default async function HalamanPesan({
                   username: true,
                   fotoProfil: true,
                   statusAkun: true,
+                  publikKunciEnkripsi: true,
                 },
               },
             },

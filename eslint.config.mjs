@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     // Build output webpack-only (repo memakai `next dev/build --webpack`).
     ".next-webpack/**",
+    ".history/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

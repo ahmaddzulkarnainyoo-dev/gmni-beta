@@ -19,7 +19,12 @@ type RoomItem = {
     fotoProfil: string | null;
     statusAkun: string;
   } | null;
-  pesanTerakhir: { isi: string; tanggal: string; pengirimId: string } | null;
+  pesanTerakhir: {
+    isi: string;
+    tanggal: string;
+    pengirimId: string;
+    algoritma?: "NONE" | "AES_GCM";
+  } | null;
   belumDibaca: number;
 };
 
@@ -194,7 +199,9 @@ export function DaftarPercakapan({
                       }`}
                     >
                       {r.pesanTerakhir
-                        ? `${r.pesanTerakhir.pengirimId === userId ? "Anda: " : ""}${potong(r.pesanTerakhir.isi)}`
+                        ? r.pesanTerakhir.algoritma === "AES_GCM"
+                          ? `${r.pesanTerakhir.pengirimId === userId ? "Anda: " : ""}[Pesan tersandi]`
+                          : `${r.pesanTerakhir.pengirimId === userId ? "Anda: " : ""}${potong(r.pesanTerakhir.isi)}`
                         : "Belum ada pesan"}
                     </span>
                   </span>

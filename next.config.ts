@@ -14,6 +14,15 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   ...(process.env.VERCEL === "1" ? {} : { distDir: ".next-webpack" }),
   poweredByHeader: false,
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
+    ],
+  },
   // Security headers produksi (Sub-Fase 4.2, kebijakan konservatif).
   async headers() {
     const csp = [

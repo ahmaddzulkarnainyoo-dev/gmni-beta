@@ -1,0 +1,162 @@
+import { NextResponse } from "next/server";
+import { StatusRadarLaporan, StatusRadarSumber } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getRadarAccess } from "@/lib/radar-access";
+import { dekripsiApiKey } from "@/lib/ai-keys";
+import { analisisRadar } from "@/lib/ai-analyze";
+import { scrapeUrl, ScrapeError } from "@/lib/scrape";
+import { pesanRadar, RADAR_ERROR } from "@/lib/radar-errors";
+import { lewatRateLimit } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+function balasanAkses(status: number) {
+  return NextResponse.json(
+    { error: status === 401 ? "Sesi tidak aktif." : "Tidak memiliki izin Radar." },
+    { status },
+  );
+}
+
+export async function GET() {
+  const access = await getRadarAccess();
+  if (!access.user) return balasanAkses(access.status);
+  if (!lewatRateLimit(`radar-analysis:${access.user.id}`, 2, 60_000)) {
+    return NextResponse.json({ error: "Terlalu banyak analisis. Coba lagi sebentar." }, { status: 429 });
+  }
+  const laporan = await prisma.radarLaporan.findMany({
+    where: { userId: access.user.id },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: {
+      id: true,
+      topik: true,
+      status: true,
+      errorCode: true,
+      createdAt: true,
+      _count: { select: { pola: true, sumber: true } },
+    },
+  });
+  return NextResponse.json({ laporan });
+}
+
+export async function POST(request: Request) {
+  const access = await getRadarAccess();
+  if (!access.user) return balasanAkses(access.status);
+
+  let body: { topik?: unknown; urls?: unknown };
+  try {
+    body = (await request.json()) as { topik?: unknown; urls?: unknown };
+  } catch {
+    return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
+  }
+  const topik = typeof body.topik === "string" ? body.topik.trim() : "";
+  const urls = Array.isArray(body.urls)
+    ? [...new Set(body.urls.filter((url): url is string => typeof url === "string").map((url) => url.trim()).filter(Boolean))]
+    : [];
+  if (!topik || topik.length > 160 || urls.length < 1 || urls.length > 5) {
+    return NextResponse.json({ error: "Topik wajib diisi dan analisis memerlukan 1 sampai 5 URL unik." }, { status: 400 });
+  }
+
+  const now = new Date();
+  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const countToday = await prisma.radarLaporan.count({
+    where: { userId: access.user.id, createdAt: { gte: startOfDay } },
+  });
+  if (countToday >= 10) {
+    return NextResponse.json({ error: pesanRadar("RADAR_BATAS_HARIAN") }, { status: 429 });
+  }
+
+  const key = await prisma.aiApiKey.findUnique({ where: { userId: access.user.id } });
+  if (!key) return NextResponse.json({ error: pesanRadar("API_KEY_KOSONG") }, { status: 400 });
+
+  const laporan = await prisma.radarLaporan.create({
+    data: { userId: access.user.id, topik, status: StatusRadarLaporan.PROSES },
+    select: { id: true },
+  });
+
+  try {
+    const fetched = await Promise.all(urls.map(async (url) => {
+      try {
+        return { ok: true as const, data: await scrapeUrl(url) };
+      } catch (error) {
+        const code = error instanceof ScrapeError ? error.code : "SCRAPE_GAGAL";
+        return { ok: false as const, url, code };
+      }
+    }));
+
+    const sources = await Promise.all(fetched.map((item) =>
+      prisma.radarSumber.create({
+        data: {
+          laporanId: laporan.id,
+          url: item.ok ? item.data.url : item.url,
+          judul: item.ok ? item.data.judul : null,
+          tanggal: item.ok ? item.data.tanggal : null,
+          status: item.ok
+            ? StatusRadarSumber.BERHASIL
+            : item.code === "SCRAPE_TIMEOUT"
+              ? StatusRadarSumber.TIMEOUT
+              : StatusRadarSumber.GAGAL,
+          errorCode: item.ok ? null : item.code,
+        },
+        select: { id: true, url: true, judul: true, tanggal: true, status: true },
+      }),
+    ));
+
+    const usable = fetched.flatMap((item, index) =>
+      item.ok
+        ? [{ ...item.data, id: sources[index].id, tanggal: item.data.tanggal?.toISOString() ?? null }]
+        : [],
+    );
+    if (!usable.length) throw new Error("RADAR_ANALISIS_GAGAL");
+
+    const result = await analisisRadar(
+      key.provider,
+      key.model,
+      dekripsiApiKey(key.encryptedKey),
+      topik,
+      usable,
+    );
+    await prisma.$transaction([
+      ...result.sumber.map((item) =>
+        prisma.radarSumber.updateMany({
+          where: { id: item.sourceId, laporanId: laporan.id },
+          data: { ringkasan: item.ringkasan },
+        }),
+      ),
+      prisma.radarPola.createMany({
+        data: result.pola.map((item) => ({
+          laporanId: laporan.id,
+          jenis: item.jenis,
+          judul: item.judul,
+          deskripsi: item.deskripsi,
+          confidence: item.confidence,
+          sumberIds: item.sumberIds,
+        })),
+      }),
+      prisma.radarLaporan.update({
+        where: { id: laporan.id },
+        data: {
+          status: StatusRadarLaporan.SELESAI,
+          ringkasanAi: result.ringkasan,
+          kajianSiapPakai: result.kajian,
+          errorCode: null,
+        },
+      }),
+    ]);
+
+    return NextResponse.json({ ok: true, id: laporan.id }, { status: 201 });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "RADAR_ANALISIS_GAGAL";
+    const errorCode = RADAR_ERROR[code] ? code : "RADAR_ANALISIS_GAGAL";
+    console.error(`[radar] Analisis ${laporan.id} gagal (${errorCode}).`);
+    await prisma.radarLaporan.update({
+      where: { id: laporan.id },
+      data: { status: StatusRadarLaporan.GAGAL, errorCode },
+    });
+    return NextResponse.json(
+      { id: laporan.id, error: pesanRadar(errorCode) },
+      { status: 502 },
+    );
+  }
+}

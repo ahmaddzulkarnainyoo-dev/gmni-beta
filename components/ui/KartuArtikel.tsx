@@ -1,8 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { KickerLabel } from "./KickerLabel";
-import { LogoGMNI } from "@/components/brand/LogoGMNI";
+import { HeroGambarArtikel } from "@/components/publik/HeroGambarArtikel";
 
 /**
  * Kartu berita — blok penyusun halaman depan & kategori.
@@ -36,21 +35,12 @@ export function KartuArtikel({
   const isi = (
     <>
       {varian !== "kompak" && (
-        <div className="relative aspect-[16/10] overflow-hidden bg-hitam-100">
-          {gambar ? (
-            <Image
-              alt={judul}
-              src={gambar}
-              fill
-              sizes="(min-width: 1024px) 33vw, 100vw"
-              className="object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0 grid place-items-center bg-hitam-900">
-              <LogoGMNI warne="putih" className="h-12 w-12 opacity-60" />
-            </div>
-          )}
-        </div>
+        <HeroGambarArtikel
+          src={gambar ?? null}
+          judul={judul}
+          aspect="16/10"
+          sizes="(min-width: 1024px) 33vw, 100vw"
+        />
       )}
       <div className="flex flex-col gap-1.5 p-4">
         <div className="flex items-center justify-between gap-2">

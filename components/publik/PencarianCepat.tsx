@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { SaranCari } from "@/app/api/cari/saran/route";
@@ -8,11 +9,13 @@ import { cn } from "@/lib/utils";
 const TUNDA_SARAN_MS = 250;
 const TUNDA_HASIL_MS = 650;
 const MAKS_KUERI = 100;
+type Tab = "semua" | "artikel" | "akun";
 
 const LABEL_TIPE: Record<SaranCari["tipe"], string> = {
   artikel: "Artikel",
   kategori: "Kanal",
   tag: "Tag",
+  akun: "Kader",
 };
 
 /** Samakan normalisasi dengan sisi server (halaman /cari). */
@@ -26,10 +29,12 @@ function samakan(mentah: string): string {
  */
 export function PencarianCepat({
   kueriAwal = "",
+  tabAwal = "semua",
   autoFokus = false,
   sembunyikanDiHalamanCari = false,
 }: {
   kueriAwal?: string;
+  tabAwal?: Tab;
   autoFokus?: boolean;
   sembunyikanDiHalamanCari?: boolean;
 }) {
@@ -47,6 +52,7 @@ export function PencarianCepat({
   const memuat = tertunda > 0;
   const masukanRef = useRef<HTMLInputElement>(null);
   const sesiSaran = useRef(0);
+  const sufiksTab = tabAwal === "semua" ? "" : `&tab=${tabAwal}`;
 
   // Catatan: sinkronisasi kueri URL dilakukan via prop `key={kata}`
   // pada halaman /cari sehingga komponen me-mount ulang per kata kunci.
@@ -59,10 +65,14 @@ export function PencarianCepat({
   useEffect(() => {
     const normal = samakan(kueri);
     if (normal === kueriAwal) return;
-    const tujuan = normal ? `/cari?q=${encodeURIComponent(normal)}` : "/cari";
+    const tujuan = normal
+      ? `/cari?q=${encodeURIComponent(normal)}${sufiksTab}`
+      : tabAwal === "semua"
+        ? "/cari"
+        : `/cari?tab=${tabAwal}`;
     const id = setTimeout(() => router.replace(tujuan, { scroll: false }), TUNDA_HASIL_MS);
     return () => clearTimeout(id);
-  }, [kueri, kueriAwal, router]);
+  }, [kueri, kueriAwal, router, sufiksTab, tabAwal]);
 
   // Autokomplet: debounce + batalkan permintaan basi.
   useEffect(() => {
@@ -108,11 +118,11 @@ export function PencarianCepat({
     setIndeksAktif(-1);
     if (!normal) {
       setKueri("");
-      router.push("/cari");
+      router.push(tabAwal === "semua" ? "/cari" : `/cari?tab=${tabAwal}`);
       return;
     }
     setKueri(normal);
-    router.push("/cari?q=" + encodeURIComponent(normal));
+    router.push(`/cari?q=${encodeURIComponent(normal)}${sufiksTab}`);
   }
 
   function tekanTombol(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -213,38 +223,64 @@ export function PencarianCepat({
             aria-label="Saran pencarian"
             className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border-2 border-hitam-900 bg-white shadow-[4px_4px_0_0_var(--color-hitam-900)]"
           >
-            {saran.map((s, i) => (
-              <li
-                key={s.tipe + ":" + s.href}
-                id={idDaftar + "-" + i}
-                role="option"
-                aria-selected={i === indeksAktif}
-              >
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    router.push(s.href);
-                  }}
-                  onMouseEnter={() => setIndeksAktif(i)}
-                  className={cn(
-                    "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
-                    i === indeksAktif ? "bg-kertas-200" : "bg-white",
-                  )}
+            {saran.map((s, i) => {
+              const isAkun = s.tipe === "akun";
+              const akun = s as Extract<SaranCari, { tipe: "akun" }>;
+              return (
+                <li
+                  key={s.tipe + ":" + s.href}
+                  id={idDaftar + "-" + i}
+                  role="option"
+                  aria-selected={i === indeksAktif}
                 >
-                  <span className="shrink-0 rounded-sm bg-hitam-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
-                    {LABEL_TIPE[s.tipe]}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-hitam-900">
-                    {s.label}
-                  </span>
-                  <span className="hidden shrink-0 font-mono text-[11px] text-hitam-400 sm:block">
-                    {s.sub}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      router.push(s.href);
+                    }}
+                    onMouseEnter={() => setIndeksAktif(i)}
+                    className={cn(
+                      "flex w-full items-start gap-3 px-4 py-2.5 transition-colors",
+                      i === indeksAktif ? "bg-kertas-200" : "bg-white",
+                      isAkun ? "pb-3" : "",
+                    )}
+                  >
+                    {isAkun && akun.fotoProfil ? (
+                      <Image
+                        src={akun.fotoProfil}
+                        alt=""
+                        width={36}
+                        height={36}
+                        sizes="36px"
+                        unoptimized
+                        className="shrink-0 h-9 w-9 rounded-full object-cover border border-hitam-100"
+                      />
+                    ) : (
+                      <span className="shrink-0 rounded-sm bg-hitam-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+                        {LABEL_TIPE[s.tipe]}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-hitam-900">
+                        {s.label}
+                      </span>
+                      <span className="block truncate font-mono text-[11px] text-hitam-400 sm:block">
+                        {s.sub}
+                      </span>
+                      {isAkun && (akun.daerahAsal || akun.cabangDpc || akun.komisariat) && (
+                        <span className="block mt-0.5 font-mono text-[10px] text-hitam-500">
+                          {[akun.cabangDpc, akun.komisariat, akun.daerahAsal]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
             {normalKueri.length >= 2 && (
               <li className="border-t border-hitam-100">
                 <button

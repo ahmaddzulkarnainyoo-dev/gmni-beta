@@ -1,8 +1,11 @@
 "use client";
 
+"use client";
+
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { bersihkanKunciSaatLogout } from "@/lib/e2ee-klien";
 
 /**
  * Tombol "Keluar" dengan modal konfirmasi kustom berbahasa Indonesia —
@@ -33,8 +36,10 @@ export function TombolKeluar({
     };
   }, [buka, proses]);
 
-  const keluar = () => {
+  const keluar = async () => {
     setProses(true);
+    // Bersihkan kunci privat E2EE dari IndexedDB sebelum keluar.
+    await bersihkanKunciSaatLogout();
     void signOut({ callbackUrl: "/login" });
   };
 

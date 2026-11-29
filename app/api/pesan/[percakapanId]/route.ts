@@ -1,8 +1,10 @@
+import { AlgoritmaEnkripsi, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 
 const BATAS_MAKS = 100;
+const BATAS_EDIT_MENIT = 15;
 
 /** GET /api/pesan/[percakapanId] — riwayat + tandai dibaca (bukan anggota → 404). */
 export async function GET(
@@ -45,6 +47,21 @@ export async function GET(
   const modePolling = acuanSetelah && !Number.isNaN(acuanSetelah.getTime());
 
   // Polling: pesan baru setelah cursor. Paging awal: N pesan terbaru.
+  const selectPesan = {
+    id: true,
+    isi: true,
+    nonce: true,
+    algoritma: true,
+    status: true,
+    tanggal: true,
+    disappearAt: true,
+    diubahAt: true,
+    pengirimId: true,
+    pengirim: {
+      select: { id: true, namaLengkap: true, username: true },
+    },
+  } satisfies Prisma.PesanSelect;
+
   const pesan = modePolling
     ? await prisma.pesan.findMany({
         where: {
@@ -53,22 +70,14 @@ export async function GET(
         },
         orderBy: { tanggal: "asc" },
         take: BATAS_MAKS,
-        include: {
-          pengirim: {
-            select: { id: true, namaLengkap: true, username: true },
-          },
-        },
+        select: selectPesan,
       })
     : (
         await prisma.pesan.findMany({
           where: { percakapanId },
           orderBy: { tanggal: "desc" },
           take: batas,
-          include: {
-            pengirim: {
-              select: { id: true, namaLengkap: true, username: true },
-            },
-          },
+          select: selectPesan,
         })
       ).reverse();
 
@@ -99,4 +108,165 @@ export async function GET(
   }
 
   return NextResponse.json({ pesan });
+}
+
+/** PATCH /api/pesan/[percakapanId] — edit isi pesan sendiri (jendela 15 menit). */
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ percakapanId: string }> },
+) {
+  const user = await getActiveSessionUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Harus masuk terlebih dahulu." },
+      { status: 401 },
+    );
+  }
+  if (!user.permissions.includes("pesan.kirim")) {
+    return NextResponse.json(
+      { error: "Akun Anda tidak memiliki izin berkirim pesan." },
+      { status: 403 },
+    );
+  }
+
+  const { percakapanId } = await params;
+  const anggota = await prisma.anggotaPercakapan.findUnique({
+    where: { percakapanId_userId: { percakapanId, userId: user.id } },
+  });
+  if (!anggota) {
+    return NextResponse.json(
+      { error: "Percakapan tidak ditemukan." },
+      { status: 404 },
+    );
+  }
+
+  const body = (await request.json()) as {
+    pesanId: string;
+    isi?: string;
+    enkripsiCiphertext?: string;
+    enkripsiNonce?: string;
+    enkripsiAlgoritma?: "NONE" | "AES_GCM";
+  };
+
+  const pesan = await prisma.pesan.findUnique({
+    where: { id: body.pesanId },
+  });
+  if (!pesan || pesan.percakapanId !== percakapanId) {
+    return NextResponse.json(
+      { error: "Pesan tidak ditemukan." },
+      { status: 404 },
+    );
+  }
+  if (pesan.pengirimId !== user.id) {
+    return NextResponse.json(
+      { error: "Hanya pengirim yang dapat mengedit pesan ini." },
+      { status: 403 },
+    );
+  }
+  if (pesan.status === "DIHAPUS") {
+    return NextResponse.json(
+      { error: "Pesan sudah dihapus." },
+      { status: 400 },
+    );
+  }
+
+  const batasEdit = new Date(pesan.tanggal.getTime() + BATAS_EDIT_MENIT * 60_000);
+  if (new Date() > batasEdit) {
+    return NextResponse.json(
+      { error: "Pesan tidak dapat diedit setelah 15 menit." },
+      { status: 400 },
+    );
+  }
+
+  const isi = body.isi?.trim() ?? "";
+  const ciphertext = body.enkripsiCiphertext?.trim() ?? "";
+  const nonce = body.enkripsiNonce?.trim() ?? "";
+  const algoritma = body.enkripsiAlgoritma ?? AlgoritmaEnkripsi.NONE;
+
+  if (!isi && !ciphertext) {
+    return NextResponse.json(
+      { error: "Isi pesan tidak boleh kosong." },
+      { status: 400 },
+    );
+  }
+
+  const diperbarui = await prisma.pesan.update({
+    where: { id: body.pesanId },
+    data: {
+      isi: ciphertext || isi,
+      nonce: nonce || null,
+      algoritma,
+      diubahAt: new Date(),
+      diubahOlehId: user.id,
+    },
+    include: {
+      pengirim: { select: { id: true, namaLengkap: true, username: true } },
+    },
+  });
+
+  return NextResponse.json({ ok: true, pesan: diperbarui });
+}
+
+/** DELETE /api/pesan/[percakapanId] — soft delete pesan sendiri. */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ percakapanId: string }> },
+) {
+  const user = await getActiveSessionUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Harus masuk terlebih dahulu." },
+      { status: 401 },
+    );
+  }
+  if (!user.permissions.includes("pesan.kirim")) {
+    return NextResponse.json(
+      { error: "Akun Anda tidak memiliki izin berkirim pesan." },
+      { status: 403 },
+    );
+  }
+
+  const { percakapanId } = await params;
+  const { searchParams } = new URL(request.url);
+  const pesanId = searchParams.get("pesanId");
+
+  if (!pesanId) {
+    return NextResponse.json(
+      { error: "ID pesan wajib disertakan." },
+      { status: 400 },
+    );
+  }
+
+  const anggota = await prisma.anggotaPercakapan.findUnique({
+    where: { percakapanId_userId: { percakapanId, userId: user.id } },
+  });
+  if (!anggota) {
+    return NextResponse.json(
+      { error: "Percakapan tidak ditemukan." },
+      { status: 404 },
+    );
+  }
+
+  const pesan = await prisma.pesan.findUnique({
+    where: { id: pesanId },
+  });
+  if (!pesan || pesan.percakapanId !== percakapanId) {
+    return NextResponse.json(
+      { error: "Pesan tidak ditemukan." },
+      { status: 404 },
+    );
+  }
+  if (pesan.pengirimId !== user.id) {
+    return NextResponse.json(
+      { error: "Hanya pengirim yang dapat menghapus pesan ini." },
+      { status: 403 },
+    );
+  }
+
+  await prisma.pesan.update({
+    where: { id: pesanId },
+    data: { status: "DIHAPUS", diubahAt: new Date(), diubahOlehId: user.id },
+  });
+
+  return NextResponse.json({ ok: true });
 }

@@ -74,6 +74,13 @@ enum StatusKomentar {
 enum StatusPesan {
   TERKIRIM /// baru dikirim, belum dibaca lawan
   DIBACA /// lawan sudah membuka riwayat
+  DIHAPUS /// pesan dihapus pengirim (soft delete)
+}
+
+/// Algoritma enkripsi isi pesan (E2EE Fase 1).
+enum AlgoritmaEnkripsi {
+  NONE /// plaintext (legacy, belum dienkripsi)
+  AES_GCM /// AES-GCM 256-bit, kunci percakapan dibungkus RSA-OAEP per penerima
 }
 
 /// Jenis aktivitas kader yang menghasilkan poin (blueprint 8.4).
@@ -133,6 +140,36 @@ enum MetodePembayaranKas {
   TUNAI
 }
 
+enum StatusRadarLaporan {
+  PROSES
+  SELESAI
+  GAGAL
+}
+
+enum StatusRadarSumber {
+  BERHASIL
+  GAGAL
+  TIMEOUT
+}
+
+enum JenisRadarPola {
+  KEMIRIPAN
+  LONJAKAN_WAKTU
+  KLUSTER_NARASI
+}
+
+enum RoleRadarChat {
+  USER
+  ASSISTANT
+}
+
+enum ProviderAiRadar {
+  OPENAI
+  GROQ
+  OPENROUTER
+  GOOGLE
+}
+
 // ============================================================
 // 7.1 USER — kader terverifikasi
 // ============================================================
@@ -156,6 +193,7 @@ model User {
   statusAkun           StatusAkun @default(AKTIF)
   profilTersembunyi    Boolean    @default(false) /// toggle sembunyikan dari cari & DM (6.2)
   sembunyikanDariPapan Boolean    @default(false) /// sembunyikan kader dari papan leaderboard publik (kontrol Super Admin)
+  publikKunciEnkripsi  String?    @db.Text /// base64 SPKI kunci publik RSA (E2EE Fase 1), dihasilkan klien
   totpPendingSecret    String? /// secret tentatif TOTP saat wizard setup (4.2)
   totpSecret           String? /// secret aktif TOTP (RFC 6238, base32)
   is2FAEnabled         Boolean    @default(false) /// 2FA TOTP aktif
@@ -176,10 +214,12 @@ model User {
   halamanStatis             HalamanStatis[]       @relation("HalamanDiubahOleh")
   tokohDibuat               Tokoh[]               @relation("TokohDibuatOleh")
   auditLogs                 AuditLog[]
+  auditLogPesan             AuditLogPesan[]
   komentar                  Komentar[]
   apresiasiArtikel          Apresiasi[]           @relation("UserApresiasi")
   keanggotaanPercakapan     AnggotaPercakapan[]
   pesanTerkirim             Pesan[]               @relation("PesanTerkirim")
+  kunciPercakapan           KunciPercakapan[]
   kegiatan                  KegiatanKader[]       @relation("KegiatanKader")
   streak                    StreakKader?          @relation("StreakKader")
   pencapaian                Pencapaian[]          @relation("Pencapaian")
@@ -204,12 +244,22 @@ model User {
   pengikut                  Follower[]            @relation("RelasiFollowDiikuti")
   notifikasi                Notifikasi[]          @relation("NotifikasiUser")
   bookmark                  Bookmark[]
+  aiApiKey                  AiApiKey?
+  radarLaporan              RadarLaporan[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([roleId])
   @@index([tanggalBergabung])
+  @@index([statusAkun])
+  @@index([profilTersembunyi])
+  @@index([namaLengkap])
+  @@index([username])
+  @@index([bio])
+  @@index([daerahAsal])
+  @@index([cabangDpc])
+  @@index([komisariat])
 }
 
 // ============================================================
@@ -369,13 +419,21 @@ model Percakapan {
   id              String              @id @default(cuid())
   /// Penanda aktivitas terakhir — sort daftar room tanpa join MAX().
   pesanTerakhirAt DateTime?
+  /// Mode burner: room akan self-destruct setelah ttlAt tercapai.
+  modeBurner      Boolean             @default(false)
+  /// Kapan room burner expired (jika modeBurner true).
+  ttlAt           DateTime?           @db.Timestamp(3)
+  /// Hapus pesan setelah dibaca oleh lawan bicara (burn after read).
+  burnAfterRead   Boolean             @default(false)
   anggota         AnggotaPercakapan[]
   pesan           Pesan[]
+  kunciPercakapan KunciPercakapan[]
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
   @@index([pesanTerakhirAt])
   @@index([updatedAt])
+  @@index([ttlAt])
 }
 
 /// Keanggotaan room — tepat 2 baris per percakapan 1-on-1.
@@ -395,17 +453,58 @@ model AnggotaPercakapan {
 }
 
 model Pesan {
-  id           String      @id @default(cuid())
-  percakapanId String
-  percakapan   Percakapan  @relation(fields: [percakapanId], references: [id], onDelete: Cascade)
-  pengirimId   String
-  pengirim     User        @relation("PesanTerkirim", fields: [pengirimId], references: [id], onDelete: Cascade)
-  isi          String      @db.Text /// divalidasi 1–2000 karakter di API
-  status       StatusPesan @default(TERKIRIM)
-  tanggal      DateTime    @default(now())
+  id              String          @id @default(cuid())
+  percakapanId    String
+  percakapan      Percakapan      @relation(fields: [percakapanId], references: [id], onDelete: Cascade)
+  pengirimId      String
+  pengirim        User            @relation("PesanTerkirim", fields: [pengirimId], references: [id], onDelete: Cascade)
+  isi             String          @db.Text /// ciphertext jika algoritma != NONE; divalidasi 1–2000 karakter di API
+  nonce           String?         @db.Text /// base64 IV untuk AES-GCM (hanya saat AES_GCM)
+  algoritma       AlgoritmaEnkripsi @default(NONE)
+  status          StatusPesan     @default(TERKIRIM)
+  tanggal         DateTime        @default(now())
+  disappearAt     DateTime?       @db.Timestamp(3) /// kapan pesan harus menghilang (disappearing messages)
+  versiKunci      Int             @default(1) /// versi kunci yang digunakan saat enkripsi (forward secrecy)
+  diubahAt        DateTime?       /// last edit timestamp
+  diubahOlehId    String?         /// who last edited
 
   @@index([percakapanId, tanggal])
   @@index([pengirimId])
+  @@index([disappearAt])
+}
+
+/// Kunci simetri percakapan yang dibungkus (wrap) dengan kunci publik RSA
+/// masing-masing anggota (E2EE Fase 1 & 3). Server tidak pernah menyimpan
+/// kunci dalam bentuk plaintext. Setiap versi kunci = satu kunci simetri baru
+/// untuk forward secrecy — kunci lama dipertahankan untuk dekripsi pesan lama.
+model KunciPercakapan {
+  id              String   @id @default(cuid())
+  percakapanId    String
+  percakapan      Percakapan @relation(fields: [percakapanId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kunciTerenkripsi String  @db.Text /// base64 kunci AES-GCM terenkripsi RSA-OAEP dengan kunci publik user
+  versi           Int      @default(1) /// versi kunci (forward secrecy)
+  dibuatAt        DateTime @default(now()) /// kapan versi ini dibuat
+
+  @@unique([percakapanId, userId, versi])
+  @@index([userId])
+  @@index([percakapanId])
+}
+
+/// Log audit akses data pesan untuk keperluan keamanan (Fase 2).
+/// Hanya Super Admin yang bisa melihat; catat siapa, kapan, dan aksi apa.
+model AuditLogPesan {
+  id        String   @id @default(cuid())
+  userId    String   /// admin yang melakukan aksi
+  aksi      String   /// LIHAT_RIWAYAT, EKSPOR, HAPUS_PESAN, VERIFIKASI_SAFETY
+  targetId  String?  /// percakapanId atau pesanId yang diakses
+  detail    String?  @db.Text /// detail tambahan (JSON ringan)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([aksi])
 }
 
 // ============================================================
@@ -872,4 +971,72 @@ model Apresiasi {
 
   @@unique([artikelId, userId])
   @@index([artikelId])
+}
+
+/// API key AI kader; ciphertext AES-GCM only, never returned to clients.
+model AiApiKey {
+  id           String         @id @default(cuid())
+  userId       String         @unique
+  encryptedKey String         @db.Text
+  provider     ProviderAiRadar
+  model        String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RadarLaporan {
+  id               String            @id @default(cuid())
+  userId           String
+  topik            String            @db.VarChar(160)
+  status           StatusRadarLaporan @default(PROSES)
+  ringkasanAi      String?           @db.Text
+  kajianSiapPakai  String?           @db.Text
+  errorCode        String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sumber           RadarSumber[]
+  pola             RadarPola[]
+  chatSesi         RadarChatSesi[]
+
+  @@index([userId, status, createdAt])
+}
+
+model RadarSumber {
+  id        String           @id @default(cuid())
+  laporanId String
+  url       String           @db.Text
+  judul     String?          @db.Text
+  ringkasan String?          @db.Text
+  tanggal   DateTime?
+  status    StatusRadarSumber
+  errorCode String?
+  laporan   RadarLaporan     @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+
+  @@index([laporanId, status])
+}
+
+model RadarPola {
+  id         String        @id @default(cuid())
+  laporanId  String
+  jenis      JenisRadarPola
+  judul      String        @db.VarChar(180)
+  deskripsi  String        @db.Text
+  confidence Float
+  sumberIds  String[]      @default([])
+  laporan    RadarLaporan @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+
+  @@index([laporanId, jenis])
+}
+
+model RadarChatSesi {
+  id        String        @id @default(cuid())
+  laporanId String
+  pesan     String        @db.Text
+  role      RoleRadarChat
+  createdAt DateTime      @default(now())
+  laporan  RadarLaporan  @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+
+  @@index([laporanId, createdAt])
 }

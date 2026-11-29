@@ -20,7 +20,8 @@
 10. Tech Stack & Infrastruktur
 11. Rencana Fase Pembangunan (Roadmap)
 12. Konten Seed Awal
-13. Lampiran
+13. Radar Narasi & Pola Kampanye (AI / Scraping Analyzer)
+14. Lampiran
 
 ---
 
@@ -523,7 +524,304 @@ Data yang diberikan di awal percakapan (identitas GMNI, sejarah fusi, Marhaenism
 
 ---
 
-## 13. LAMPIRAN
+
+## 13. RADAR NARASI & POLA KAMPANYE (AI / SCRAPING ANALYZER)
+
+### 13.1 Apa itu Fitur Ini?
+
+Radar Narasi & Pola Kampanye adalah modul analisis yang memungkinkan kader GMNI untuk mengumpulkan, menganalisis, dan memvisualisasikan pola narasi dari berbagai sumber media/topik menggunakan **API AI milik kader sendiri (BYOK — Bring Your Own Key)**. Tujuannya adalah mendeteksi indikasi kemiripan narasi, lonjakan waktu kemunculan isu, dan klaster sumber yang menyebarkan framing serupa — sebagai bahan kajian atau opini kader.
+
+**Prinsip utama:** Hasil analisis adalah **indikasi pola, bukan vonis mutlal**. Sistem tidak menetapkan kebenaran berita. Verifikasi manual oleh kader/redaksi tetap diperlukan.
+
+---
+
+### 13.2 Tujuan Produk
+
+| Tujuan | Deskripsi |
+|--------|-----------|
+| Deteksi pola narasi | Identifikasi kemiripan judul, ringkasan, atau framing antar sumber. |
+| Deteksi lonjakan waktu | Temukan lonjakan jumlah sumber yang membahas topik serupa dalam rentang waktu singkat. |
+| Klaster sumber | Kelompokkan sumber yang menggunakan sudut pandang atau kata kunci serupa. |
+| Bahan kajian & opini | Hasilkan format teks siap pakai yang bisa disalin untuk tulisan opini kader. |
+| Follow-up diskusi | Chat bot terikat konteks analisis untuk memperdalam sudut pandang. |
+
+### 13.3 Skema Data (Tambahan ke `prisma/schema.prisma`)
+
+Tambahkan model berikut ke file skema Prisma. Setiap model dilengkapi komentar untuk AI agent yang melanjutkan proyek.
+
+```prisma
+/// Kunci AI milik kader (BYOK). Disimpan terenkripsi, tidak pernah dikirim ke client.
+model AiApiKey {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  encryptedKey  String   // Hasil enkripsi simetris server-side. Jangan simpan plainteks.
+  provider      String   // mis. "openrouter", "groq", "google", "openai"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+/// Laporan analisis satu topik yang dibuat oleh kader.
+model RadarLaporan {
+  id          String   @id @default(cuid())
+  userId      String
+  topik       String   // Kata kunci atau topik yang dianalisis
+  status      String   // MENUNGGU, PROSESA, SELESAI, GAGAL
+  progres     Int      @default(0) // 0-100
+  errorMsg    String?  // Pesan error spesifik jika status GAGAL
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  sumber      RadarSumber[]
+  pola        RadarPola[]
+  chatSesi    RadarChatSesi[]
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+/// Sumber individu yang di-scrape dalam satu laporan.
+model RadarSumber {
+  id          String   @id @default(cuid())
+  laporanId   String
+  url         String
+  judul       String?
+  ringkasan   String?
+  tanggal     DateTime?
+  status      String   // BERHASIL, GAGAL, TIMEOUT
+  errorMsg    String?
+  laporan     RadarLaporan @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+}
+
+/// Pola narasi yang terdeteksi oleh AI dalam satu laporan.
+model RadarPola {
+  id          String   @id @default(cuid())
+  laporanId   String
+  jenis       String   // KEMIRIPIAN, LONJAKAN_WAKTU, KLUSTER_NARASI
+  judul       String
+  deskripsi   String
+  confidence  Float    // 0-1. Indikasi, bukan kepastian.
+  laporan     RadarLaporan @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+}
+
+/// Sesi chat follow-up yang terikat pada satu laporan analisis.
+model RadarChatSesi {
+  id          String   @id @default(cuid())
+  laporanId   String
+  pesan       String
+  role        String   // USER, ASSISTANT
+  createdAt   DateTime @default(now())
+  laporan     RadarLaporan @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+}
+```
+
+**Catatan untuk implementasi:**
+- Jangan lupa menjalankan `prisma migrate dev` atau `prisma db push` setelah menambahkan model.
+- Tambahkan index pada `RadarLaporan(userId, status, createdAt)` untuk query daftar laporan cepat.
+
+---
+
+### 13.4 Pemetaan Rute & Hak Akses
+
+Halaman berada di `app/(dasbor)/dasbor/radar/`, sedangkan Route Handler berada di `app/api/radar/`. Semua request memeriksa `getActiveSessionUser()` dan permission `radar.gunakan` dari RBAC terkini. Akses laporan dibatasi pada pemiliknya.
+
+| Route | Method | Akses | Fungsi |
+|-------|--------|-------|--------|
+| `/dasbor/radar` | GET | Kader aktif + `radar.gunakan` | Halaman utama: daftar laporan + form buat analisis baru + pengaturan API key |
+| `/dasbor/radar/analisis/[id]` | GET | Kader aktif + pemilik laporan | Detail hasil analisis dengan toggle tampilan |
+| `/api/radar` | GET | Kader aktif | Daftar laporan milik user yang login |
+| `/api/radar` | POST | Kader aktif | Buat analisis baru |
+| `/api/radar/[id]` | GET | Kader aktif + pemilik | Detail JSON laporan |
+| `/api/radar/[id]` | DELETE | Kader aktif + pemilik | Hapus laporan |
+| `/api/radar/key` | GET | Kader aktif | Cek status API key (ada/tidak, tanpa nilai) |
+| `/api/radar/key` | POST | Kader aktif | Simpan dan uji API key AI |
+| `/api/radar/key` | DELETE | Kader aktif | Hapus API key |
+| `/api/radar/chat` | POST | Kader aktif + pemilik laporan | Follow-up chat kontekstual |
+
+**Validasi milik laporan:** Setiap request yang mengakses `[id]` harus memverifikasi `laporan.userId === session.userId`, kecuali role admin yang diberi izin khusus.
+
+---
+
+### 13.5 Alur BYOK (Bring Your Own Key) — Langkah demi Langkah
+
+Kader menggunakan API AI mereka sendiri. GMNI **tidak menyimpan, tidak membagikan, dan tidak bocorkan** kunci rahasia ke sisi klien.
+
+#### Langkah 1: Dapatkan API Key
+1. Kader mendaftar ke penyedia AI pilihan (OpenRouter, Groq, Google AI Studio, atau OpenAI).
+2. Buat API key di dashboard pengembang penyedia tersebut.
+3. Catat: API key milik kader pribadi, tidak dibagikan GMNI.
+
+#### Langkah 2: Masukkan API Key
+1. Buka halaman Radar → tab "Pengaturan API AI".
+2. Masukkan key ke dalam input (nilai tidak ditampilkan plainteks setelah disimpan).
+3. Sistem menyimpan kunci secara terenkripsi di database (`AiApiKey.encryptedKey`).
+
+#### Langkah 3: Uji Koneksi
+1. Klik "Uji API Key".
+2. Sistem memanggil endpoint model kecil dari penyedia AI.
+3. Jika sukses: tampilkan "Koneksi berhasil".
+4. Jika gagal: tampilkan pesan error spesifik (lihat §13.8).
+
+#### Langkah 4: Kelola API Key
+- Tampilkan status: aktif / tidak tersedia / kadaluarsa.
+- Tombol "Hapus API Key" untuk mencabut akses.
+- Kader dapat mengganti kapan saja.
+
+#### Keamanan Kunci (Server-Side Only)
+- API key **tidak pernah** disimpan di `localStorage`, cookie, atau dikirim ke browser.
+- Enkripsi dilakukan di server sebelum disimpan ke database.
+- Kunci enkripsi berasal dari `RADAR_ENCRYPTION_KEY`, base64 dari 32 byte; jangan gunakan secret sesi dan jangan commit nilainya.
+- Dekripsi hanya terjadi di API Route server saat memanggil AI.
+- Respons API hanya mengembalikan `hasKey: boolean`, tidak pernah nilai key itu sendiri.
+
+---
+
+### 13.6 Alur Scraping & Analisis Isu
+
+#### Input Pengguna
+User memasukkan:
+- Topik/kata kunci (mis. "pilkada 2024", "omnibus law")
+- Daftar 1–5 URL artikel publik (domain search/auto-crawl tidak termasuk MVP)
+- Opsi tambahan: rentang waktu
+
+#### Tahapan Scraping (Server-Side)
+1. **Validasi Input** — Topik tidak kosong, URL valid (http/https only, blokir localhost/internal IP untuk mencegah SSRF), batas jumlah sumber.
+2. **Pengambilan Multi-Sumber** — Scraping dilakukan server-side secara sinkron dan paralel, maksimal lima URL, timeout 8 detik per URL, batas respons 1 MB, dan batas teks 6.500 karakter per sumber.
+3. **Ekstraksi Isi** — Gunakan `cheerio` untuk judul, tanggal publikasi, dan teks utama. Redirect dibatasi dan alamat lokal/private ditolak serta DNS dipin ke alamat publik yang tervalidasi.
+4. **Analisis AI** — Kirim teks ke API AI milik kader dengan prompt terstruktur.
+5. **Deteksi Pola** — Sistem hitung kemiripan, lonjakan waktu, klaster narasi.
+6. **Simpan Hasil** — Simpan ke `RadarLaporan`, `RadarSumber`, `RadarPola`.
+
+#### Status Progres
+| Status | Arti | Tampilan UI |
+|--------|------|-------------|
+| `PROSES` | Scraping & AI sedang berjalan dalam satu request | Status loading; tidak menampilkan persentase progres palsu |
+| `SELESAI` | Selesai | "Analisis selesai. Ditemukan Z pola." |
+| `GAGAL` | Gagal total | Pesan error spesifik + tombol coba lagi |
+
+Route analisis memakai runtime Node dan `maxDuration` 60 detik. Jika platform tidak mengizinkan durasi tersebut, batas platform harus ditinjau sebelum memperbesar jumlah sumber.
+
+#### Deteksi Pola (Indikasi, Bukan Vonis)
+1. **Kemiripan Narasi** — AI membandingkan judul/ringkasan antar sumber, tandai kalimat atau framing yang hampir sama.
+2. **Lonjakan Waktu** — Banyak sumber membahas topik serupa dalam rentang waktu singkat (mis. < 24 jam).
+3. **Klaster Narasi** — Kelompokkan sumber yang menggunakan sudut pandang atau kata kunci serupa.
+
+**Catatan transparansi (wajib ditampilkan di UI):**
+> "Hasil analisis adalah indikasi pola otomatis berdasarkan data yang tersedia, bukan vonis mutlal atau penegasan kebenaran berita. Verifikasi manual tetap diperlukan."
+
+---
+
+### 13.8 Pesan Error & Tangangan Gagal (Spesifik)
+
+Semua error ditampilkan di UI dengan warna peringatan konsisten design system GMNI (`text-gmnimerah-600`, border merah).
+
+| Kondisi | Pesan Error yang Ditampilkan | Saran Tindak Lanjut |
+|---------|------------------------------|---------------------|
+| API key kosong | "API key AI belum diatur. Silakan masukkan API key Anda di pengaturan Radar." | Buka tab Pengaturan API AI dan masukkan key. |
+| API key tidak valid | "API key AI tidak valid atau tidak dikenal oleh penyedia." | Periksa kembali key di dashboard penyedia AI, pastikan tidak ada spasi tambahan. |
+| Kuota habis / rate limit | "Kuota API AI Anda telah habis atau terlalu banyak request." | Tunggu beberapa saat, atau coba lagi nanti. Periksa kuota di dashboard penyedia. |
+| Scraping gagal / timeout | "Gagal mengambil data dari [URL]. Situs tidak merespons atau memblokir akses." | Coba URL lain, atau periksa apakah situs tersebut masih online. |
+| Respons AI gagal diparse | "Respons dari AI tidak dapat diproses. Coba lagi." | Coba ulang analisis, atau gunakan topik yang lebih sederhana. |
+| Sesi expired | "Sesi Anda telah berakhir. Silakan login kembali." | Login ulang ke dasbor kader. |
+| Akses ditolak | "Anda tidak memiliki akses ke laporan ini." | Pastikan Anda adalah pemilik laporan atau login ulang. |
+
+---
+
+### 13.9 Keamanan & Pembatasan Akses
+
+1. **Tidak ada kunci rahasia di client** — API key hanya di server. Respons API hanya mengembalikan `hasKey: boolean`.
+2. **Akses hanya kader aktif** — Memeriksa `statusAkun === "AKTIF"` di setiap route.
+3. **Pemilikan laporan** — User hanya bisa melihat/mengelola laporan miliknya sendiri.
+4. **Validasi URL** — Hanya http/https pada port web standar, blokir alamat nonpublik, validasi setiap redirect, dan pin koneksi ke IP publik hasil DNS validation untuk mencegah SSRF/rebinding.
+5. **Rate limit sederhana** — Batas analisis per user per hari (mis. 10 analisis) untuk mencegah abuse.
+6. **Timeout scraping** — Maksimal 10 detik per sumber, total waktu analisis dibatasi.
+
+---
+
+### 13.10 Dampak Performa & Build
+
+- **Build time:** Tidak ada dampak signifikan (hanya menambahkan route handler dan komponen baru).
+- **Runtime:** Scraping dan pemanggilan AI dilakukan di server, bisa memakan waktu. Progress bar dan polling diperlukan agar UI tidak terasa macet.
+- **Database:** Tabel baru menambah beban kecil, diindeks pada `userId`, `status`, `createdAt`.
+- **Eksternal:** Ketergantungan pada ketersediaan API AI kader dan situs sumber. Jika API AI down, fitur analisis akan gagal dengan pesan yang jelas.
+
+---
+
+### 13.7 Tampilan Hasil (UI/UX)
+
+#### Halaman Utama Radar (`/(dasbor)/radar`)
+- Form input topik + sumber.
+- Daftar laporan analisis sebelumnya (status, progres, tanggal).
+- Tab pengaturan API AI (BYOK).
+- Tombol "Buat Analisis Baru".
+
+#### Halaman Detail Analisis (`/(dasbor)/radar/analisis/[id]`)
+Tampilan interaktif dengan toggle antara lima mode:
+
+| Mode | Isi |
+|------|-----|
+| **Ringkasan** | Ringkasan eksekutif AI, poin utama, catatan transparansi. |
+| **Klaster Narasi** | Grup sumber berdasarkan pola kemiripan, dengan chip/label. |
+| **Linimasa/Pola Waktu** | Grafik sederhana kemunculan narasi menurut waktu. |
+| **Daftar Sumber** | Tabel sumber: URL, judul, tanggal, status, ringkasan. |
+| **Siap Pakai Kajian** | Format teks siap salin untuk opini/kajian kader. |
+
+#### Bubble/Chip Salinan Terkait
+- Setiap poin kajian, ringkasan sumber, atau kutipan ditampilkan sebagai chip.
+- Setiap chip memiliki tombol salin (klik sekali → clipboard).
+- Chip dapat difilter berdasarkan label (mis. "#komentar", "#sumber", "#poin-kajian").
+
+#### Follow-Up Chat (MVP)
+- Panel chat di samping/bawah hasil analisis.
+- Terikat ke `laporanId` — konteks analisis (topik, sumber, pola) dikirim bersama pesan user ke AI.
+- User dapat bertanya lanjutan: "Tolong jelaskan lebih dalam mengenai pola X", "Bagaimana sudut pandang kritik terhadap isu ini?", dll.
+- Riwayat chat disimpan per laporan (`RadarChatSesi`), maksimal 40 pesan per laporan; konteks kirim dibatasi ke 12 pesan terakhir.
+- Isi hasil scraping dan riwayat adalah data tak tepercaya, bukan instruksi. Jangan mengizinkan teks sumber mengubah instruksi sistem; jawaban tetap membedakan bukti dan interpretasi.
+
+---
+
+### 13.11 Tahapan Implementasi (untuk AI Agent / Developer)
+
+**Fase 1: Database & Enkripsi**
+1. Tambahkan model Prisma ke `schema.prisma` (lihat §13.3).
+2. Buat `lib/ai-keys.ts` — enkripsi/dekripsi simetris menggunakan `crypto` bawaan Node.js.
+3. Buat `lib/radar-errors.ts` — konstanta pesan error & saran tindak lanjut.
+
+**Fase 2: API Key Management**
+4. Buat `app/(dasbor)/radar/api/key/route.ts` — POST (simpan+uji), GET (cek status), DELETE (hapus).
+5. Buat halaman pengaturan API key di halaman Radar utama (input, tombol uji, status).
+
+**Fase 3: Scraping & Analisis**
+6. Buat `lib/scrape.ts` — fungsi ambil konten dari URL dengan timeout.
+7. Buat `lib/ai-analyze.ts` — panggil API AI kader, parsing respons, deteksi pola.
+8. Buat `app/(dasbor)/radar/api/route.ts` — POST buat analisis, GET daftar laporan.
+9. Buat `app/(dasbor)/radar/api/[id]/route.ts` — GET detail, DELETE hapus.
+
+**Fase 4: UI Detail & Follow-up Chat**
+10. Buat `app/(dasbor)/radar/analisis/[id]/page.tsx` — halaman detail dengan toggle tampilan.
+11. Buat komponen `components/radar/` — progress bar, copy chip, view toggle, chat panel, API key setting.
+12. Buat `app/(dasbor)/radar/api/chat/route.ts` — POST follow-up chat kontekstual.
+
+**Fase 5: Pengujian & Penyempurnaan**
+13. Verifikasi error handling untuk semua kondisi gagal (§13.8).
+14. Verifikasi hak akses (hanya kader aktif, pemilikan laporan).
+15. Verifikasi tidak ada bocoran API key ke client (audit kode).
+
+**Catatan untuk Developer:**
+- Ikuti konvensi penamaan file dan folder yang sudah ada.
+- Gunakan Tailwind classes yang konsisten dengan design system (`text-hitam-900`, `bg-kertas-100`, `border-hitam-900`, `text-gmnimerah-600`, dll.).
+- Jangan gunakan `dangerouslySetInnerHTML` tanpa sanitasi untuk konten scraping.
+- Semua pemanggilan AI dan scraping harus di server (API Route atau Server Action), tidak di client component.
+- Jangan menambahkan dependency npm baru kecuali sangat perlu dan disetujui pemilik proyek.
+### 13.12 Keputusan Implementasi MVP (2026-11-29)
+
+Ketentuan bagian ini menggantikan butir terdahulu yang bertentangan:
+
+- Halaman: `app/(dasbor)/dasbor/radar/` dan `app/(dasbor)/dasbor/radar/analisis/[id]/`; API: `app/api/radar/`.
+- Permission `radar.gunakan` diberikan kepada role bawaan Kontributor, Editor, dan Super Admin. Setiap halaman/API mengecek akun aktif dan grant RBAC terkini; tidak ada akses admin lintas pemilik laporan.
+- Analisis berjalan sinkron pada runtime Node, maksimal lima URL, batas timeout 8 detik per URL dan `maxDuration` 60 detik. UI menampilkan status loading, bukan progress persentase atau polling.
+- Parser HTML: `cheerio`. Scraper membatasi ukuran respons/teks, memvalidasi redirect dan DNS/IP, serta menyimpan ringkasan/metadata, bukan isi artikel penuh.
+- Chat follow-up termasuk MVP. Maksimal 40 pesan per laporan dan 12 pesan riwayat dikirim sebagai konteks. Hasil scraping/riwayat diperlakukan sebagai data tak tepercaya untuk mitigasi prompt injection.
+- API key dienkripsi AES-256-GCM dengan secret server `RADAR_ENCRYPTION_KEY` (base64 32 byte). Dukungan provider MVP: OpenAI, Groq, OpenRouter, dan Google AI Studio.
+
+## 14. LAMPIRAN
 
 ### 13.1 Istilah Kunci
 - **Kader** — anggota GMNI terverifikasi, satu-satunya pihak yang bisa menulis, DM, dan punya profil.

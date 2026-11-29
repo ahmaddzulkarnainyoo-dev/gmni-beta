@@ -9,15 +9,21 @@ export const dynamic = "force-dynamic";
 
 const MAKS_KUERI = 100;
 
+type Tab = "semua" | "artikel" | "akun";
+
 /** Samakan dengan PencarianCepat.samakan (1 sumber kebenaran sisi klien). */
 function samakan(mentah?: string): string {
   return (mentah ?? "").replace(/\s+/g, " ").trim().slice(0, MAKS_KUERI);
 }
 
+function samakanTab(mentah?: string): Tab {
+  return mentah === "artikel" || mentah === "akun" ? mentah : "semua";
+}
+
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string }>;
 }): Promise<Metadata> {
   const { q } = await searchParams;
   const kata = samakan(q);
@@ -33,10 +39,11 @@ export async function generateMetadata({
 export default async function HalamanCari({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; tab?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, tab } = await searchParams;
   const kata = samakan(q);
+  const tabAktif = samakanTab(tab);
 
   // Chips "coba cari" dari kanal berita yang hidup (fallback: statis lib/site).
   const kanal = await amanAsync(
@@ -63,7 +70,7 @@ export default async function HalamanCari({
       </header>
 
       <div className="mt-8">
-        <PencarianCepat kueriAwal={kata} autoFokus />
+        <PencarianCepat kueriAwal={kata} tabAwal={tabAktif} autoFokus />
       </div>
 
       {kata.length >= 2 ? (
@@ -71,7 +78,7 @@ export default async function HalamanCari({
           <p className="mb-5 font-mono text-xs uppercase tracking-widest text-hitam-400">
             Hasil untuk &ldquo;{kata}&rdquo;
           </p>
-          <HasilPencarian q={kata} />
+          <HasilPencarian q={kata} tab={tabAktif} />
         </div>
       ) : (
         <div className="mx-auto mt-8 max-w-2xl text-center">

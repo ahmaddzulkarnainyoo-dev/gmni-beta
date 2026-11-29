@@ -5,7 +5,7 @@ import { FormPendaftaranPublik } from "@/components/auth/FormPendaftaranPublik";
 
 export const metadata: Metadata = {
   title: "Registrasi Kader",
-  description: "Pendaftaran terbuka kader info Marhaen — diverifikasi Admin Redaksi.",
+  description: "Pendaftaran terbuka kader info Marhaen - diverifikasi Admin Redaksi.",
 };
 
 export const dynamic = "force-dynamic";

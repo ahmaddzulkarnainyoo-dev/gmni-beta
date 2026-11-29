@@ -33,7 +33,11 @@ if (process.env.NODE_ENV === "production" && !AUTH_SECRET) {
 }
 
 export const authOptions: NextAuthOptions = {
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: 8 * 60 * 60, // sesi berjalan 8 jam, kemudian paksa login ulang
+    updateAge: 2 * 60 * 60, // refresh token setidaknya setiap 2 jam
+  },
   secret: AUTH_SECRET,
   cookies: {
     sessionToken: {
@@ -44,7 +48,7 @@ export const authOptions: NextAuthOptions = {
           : "next-auth.session-token",
       options: {
         httpOnly: true,
-        sameSite: "lax",
+        sameSite: "strict", // cegah CSRF / pelacakan lintas situs
         path: "/",
         secure: process.env.NODE_ENV === "production",
       },

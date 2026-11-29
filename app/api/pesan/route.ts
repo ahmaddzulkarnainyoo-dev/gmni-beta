@@ -1,3 +1,4 @@
+import { AlgoritmaEnkripsi } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
@@ -10,13 +11,17 @@ import {
 } from "@/lib/dm";
 import { catatAktivitas, perbaruiStreak } from "@/lib/gamifikasi";
 
-const BATAS_KIRIM_PER_MENIT = 20;
+const BATAS_KIRIM_PER_MENIT = 5;
 
 type BodyKirim = {
   percakapanId?: string;
   penerimaId?: string;
   username?: string;
   isi?: string;
+  enkripsiCiphertext?: string;
+  enkripsiNonce?: string;
+  enkripsiAlgoritma?: "NONE" | "AES_GCM";
+  disappearAt?: string;
 };
 
 /**
@@ -44,6 +49,91 @@ async function kabarkanLawan(
   });
 }
 
+/** Buat atau pasang kunci simetri percakapan untuk kedua anggota (E2EE). */
+async function siapkanKunciPercakapan(
+  percakapanId: string,
+  userIdA: string,
+  userIdB: string,
+): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { id: { in: [userIdA, userIdB] } },
+    select: { id: true, publikKunciEnkripsi: true },
+  });
+  const publik = Object.fromEntries(
+    users.map((u) => [u.id, u.publikKunciEnkripsi]),
+  );
+  if (!publik[userIdA] || !publik[userIdB]) return;
+
+  const kunciAes = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"],
+  );
+  const jwk = (await crypto.subtle.exportKey("jwk", kunciAes)) as JsonWebKey;
+  const kunciPlain = JSON.stringify(jwk);
+
+  await prisma.$transaction([
+    prisma.kunciPercakapan.upsert({
+      where: {
+        percakapanId_userId_versi: {
+          percakapanId,
+          userId: userIdA,
+          versi: 1,
+        },
+      },
+      create: {
+        percakapanId,
+        userId: userIdA,
+        kunciTerenkripsi: await wrapKeyOaep(kunciPlain, publik[userIdA]!),
+        versi: 1,
+      },
+      update: {
+        kunciTerenkripsi: await wrapKeyOaep(kunciPlain, publik[userIdA]!),
+      },
+    }),
+    prisma.kunciPercakapan.upsert({
+      where: {
+        percakapanId_userId_versi: {
+          percakapanId,
+          userId: userIdB,
+          versi: 1,
+        },
+      },
+      create: {
+        percakapanId,
+        userId: userIdB,
+        kunciTerenkripsi: await wrapKeyOaep(kunciPlain, publik[userIdB]!),
+        versi: 1,
+      },
+      update: {
+        kunciTerenkripsi: await wrapKeyOaep(kunciPlain, publik[userIdB]!),
+      },
+    }),
+  ]);
+}
+
+/** Wrap plaintext kunci (string) dengan RSA-OAEP menggunakan kunci publik base64 SPKI. */
+async function wrapKeyOaep(
+  plaintext: string,
+  spkiB64: string,
+): Promise<string> {
+  const encoder = new TextEncoder();
+  const spki = Uint8Array.from(atob(spkiB64), (c) => c.charCodeAt(0));
+  const pubKey = await crypto.subtle.importKey(
+    "spki",
+    spki,
+    { name: "RSA-OAEP", hash: "SHA-256" },
+    true,
+    ["encrypt"],
+  );
+  const wrapped = await crypto.subtle.encrypt(
+    { name: "RSA-OAEP" },
+    pubKey,
+    encoder.encode(plaintext),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(wrapped)));
+}
+
 /**
  * POST /api/pesan — kirim pesan ke room eksisting atau buat room 1-on-1 baru.
  * Menegakkan aturan profilTersembunyi Fase 2 (dengan pengecualian staf +
@@ -66,20 +156,31 @@ export async function POST(request: Request) {
 
   const body = (await request.json()) as BodyKirim;
   const isi = body.isi?.trim() ?? "";
-  if (!isi) {
+  const ciphertext = body.enkripsiCiphertext?.trim() ?? "";
+  const nonce = body.enkripsiNonce?.trim() ?? "";
+  const algoritma = body.enkripsiAlgoritma ?? AlgoritmaEnkripsi.NONE;
+  const disappearAt = body.disappearAt ? new Date(body.disappearAt) : null;
+
+  if (!isi && !ciphertext) {
     return NextResponse.json(
       { error: "Isi pesan tidak boleh kosong." },
       { status: 400 },
     );
   }
-  if (isi.length > BATAS_ISI_PESAN) {
+  if (isi && isi.length > BATAS_ISI_PESAN) {
     return NextResponse.json(
       { error: `Pesan maksimal ${BATAS_ISI_PESAN} karakter.` },
       { status: 400 },
     );
   }
+  if (ciphertext && ciphertext.length > BATAS_ISI_PESAN * 4) {
+    return NextResponse.json(
+      { error: "Pesan terlalu panjang." },
+      { status: 400 },
+    );
+  }
 
-  // Throttle sederhana: maks N pesan/menit per user (blueprint 9.2).
+  // Throttle: maks 5 pesan/menit per user (anti-spam).
   const semenitLalu = new Date(Date.now() - 60_000);
   const terkirimBaru = await prisma.pesan.count({
     where: { pengirimId: user.id, tanggal: { gt: semenitLalu } },
@@ -111,7 +212,10 @@ export async function POST(request: Request) {
         data: {
           percakapanId: body.percakapanId,
           pengirimId: user.id,
-          isi,
+          isi: ciphertext || isi,
+          nonce: nonce || null,
+          algoritma,
+          disappearAt,
         },
       }),
       prisma.percakapan.update({
@@ -119,12 +223,10 @@ export async function POST(request: Request) {
         data: { pesanTerakhirAt: sekarang },
       }),
     ]);
-    // Aktivitas harian pengirim (best-effort, blueprint 8.4).
     catatAktivitas(user.id, "AKTIF_HARIAN")
       .then(() => perbaruiStreak(user.id))
       .catch(() => undefined);
-    // Notifikasi kotak masuk penerima (best-effort).
-    kabarkanLawan(body.percakapanId, user, isi).catch(() => undefined);
+    kabarkanLawan(body.percakapanId, user, isi || ciphertext).catch(() => undefined);
     return NextResponse.json(
       { ok: true, percakapanId: body.percakapanId, pesan },
       { status: 201 },
@@ -157,19 +259,24 @@ export async function POST(request: Request) {
   if (lama) {
     const [pesan] = await prisma.$transaction([
       prisma.pesan.create({
-        data: { percakapanId: lama, pengirimId: user.id, isi },
+        data: {
+          percakapanId: lama,
+          pengirimId: user.id,
+          isi: ciphertext || isi,
+          nonce: nonce || null,
+          algoritma,
+          disappearAt,
+        },
       }),
       prisma.percakapan.update({
         where: { id: lama },
         data: { pesanTerakhirAt: sekarang },
       }),
     ]);
-    // Aktivitas harian pengirim (best-effort, blueprint 8.4).
     catatAktivitas(user.id, "AKTIF_HARIAN")
       .then(() => perbaruiStreak(user.id))
       .catch(() => undefined);
-    // Notifikasi kotak masuk penerima (best-effort).
-    kabarkanLawan(lama, user, isi).catch(() => undefined);
+    kabarkanLawan(lama, user, isi || ciphertext).catch(() => undefined);
     return NextResponse.json(
       { ok: true, percakapanId: lama, pesan },
       { status: 201 },
@@ -191,13 +298,24 @@ export async function POST(request: Request) {
     data: {
       pesanTerakhirAt: sekarang,
       anggota: { create: [{ userId: user.id }, { userId: targetId }] },
-      pesan: { create: [{ pengirimId: user.id, isi }] },
+      pesan: {
+        create: [{
+          pengirimId: user.id,
+          isi: ciphertext || isi,
+          nonce: nonce || null,
+          algoritma,
+          disappearAt,
+        }],
+      },
     },
     include: {
       pesan: { orderBy: { tanggal: "asc" }, take: 1 },
       anggota: { select: { userId: true } },
     },
   });
+
+  // Siapkan kunci simetri percakapan untuk E2EE (jika kedua anggota punya kunci publik).
+  void siapkanKunciPercakapan(dibuat.id, user.id, targetId);
 
   // Observability: room 1-on-1 wajib tepat 2 anggota; log bila tidak (data
   // tetap tersimpan — asersi hanya untuk tracing insiden "pesan tidak sampai").
@@ -220,7 +338,7 @@ export async function POST(request: Request) {
     percakapanId: dibuat.id,
     penerimaId: targetId,
     pengirimNama: user.name,
-    isi,
+    isi: ciphertext || isi,
   }).catch(() => undefined);
 
   return NextResponse.json(

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { normalisasiRegistrasi, validasiRegistrasi } from "@/lib/registrasi";
 
 const ROLE_KONTRIBUTOR = "Kontributor";
 
@@ -23,42 +24,6 @@ function lewatBatas(ip: string): boolean {
   if (sekarang - terakhir < BATAS_DETIK * 1000) return false;
   kirimanTerakhir.set(ip, sekarang);
   return true;
-}
-
-function validasiPendaftaran(
-  namaLengkap: string | undefined,
-  nim: string | undefined,
-  username: string | undefined,
-  email: string | undefined,
-  password: string,
-  komisariat: string | undefined,
-  cabangDpc: string | undefined,
-): string | null {
-  if (!namaLengkap || !nim || !username || !email || !password || !komisariat) {
-    return "Data pendaftaran tidak lengkap. Isi seluruh kolom.";
-  }
-  if (!/^[A-Z0-9]{5,20}$/.test(nim)) {
-    return "NIM 5-20 karakter, hanya huruf dan angka.";
-  }
-  if (namaLengkap.length < 3 || namaLengkap.length > 100) {
-    return "Nama lengkap 3-100 karakter.";
-  }
-  if (!/^[a-z0-9_.]{3,24}$/i.test(username)) {
-    return "Username hanya boleh huruf, angka, titik, garis bawah (3-24 karakter).";
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return "Format email tidak valid.";
-  }
-  if (password.length < 12) {
-    return "Sandi minimal 12 karakter demi keamanan kader.";
-  }
-  if (komisariat.length < 3 || komisariat.length > 120) {
-    return "Komisariat 3-120 karakter.";
-  }
-  if (cabangDpc && (cabangDpc.length < 3 || cabangDpc.length > 100)) {
-    return "Cabang (DPC) 3-100 karakter.";
-  }
-  return null;
 }
 
 async function pastikanBelumTerdaftar(
@@ -100,10 +65,10 @@ export async function POST(request: Request) {
     };
 
     const token = body.token?.trim() || null;
-    const namaLengkap = body.namaLengkap?.trim();
-    const nim = body.nim?.trim().toUpperCase();
-    const username = body.username?.trim();
-    const email = body.email?.trim().toLowerCase();
+    const namaLengkap = body.namaLengkap?.trim() ?? "";
+    const nim = body.nim?.trim().toUpperCase() ?? "";
+    const username = body.username?.trim().toLowerCase() ?? "";
+    const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
 
     // Backfill data lama (Q-audit 1): pemisahan cabang/komisariat. Form baru
@@ -123,16 +88,17 @@ export async function POST(request: Request) {
       }
     }
 
-    const erorValidasi = validasiPendaftaran(
+    const dataRegistrasi = normalisasiRegistrasi({
       namaLengkap,
       nim,
       username,
       email,
       password,
-      komisariat,
       cabangDpc,
-    );
-    if (erorValidasi || !namaLengkap || !nim || !username || !email || !komisariat) {
+      komisariat,
+    });
+    const erorValidasi = validasiRegistrasi(dataRegistrasi);
+    if (erorValidasi) {
       return NextResponse.json(
         { error: erorValidasi ?? "Data pendaftaran tidak lengkap." },
         { status: 400 },
@@ -223,10 +189,10 @@ export async function POST(request: Request) {
             }
             return tx.user.create({
           data: {
-            namaLengkap,
-            nim,
-            username,
-            email,
+            namaLengkap: dataRegistrasi.namaLengkap,
+            nim: dataRegistrasi.nim,
+            username: dataRegistrasi.username,
+            email: dataRegistrasi.email,
             passwordHash,
             cabangKomisariat,
             cabangDpc: cabangDpc || null,
@@ -257,10 +223,10 @@ export async function POST(request: Request) {
     // Mode pendaftaran terbuka: akun PENDING, menunggu verifikasi admin.
     const kader = await prisma.user.create({
       data: {
-        namaLengkap,
-        nim,
-        username,
-        email,
+        namaLengkap: dataRegistrasi.namaLengkap,
+        nim: dataRegistrasi.nim,
+        username: dataRegistrasi.username,
+        email: dataRegistrasi.email,
         passwordHash,
         cabangKomisariat,
         cabangDpc: cabangDpc || null,

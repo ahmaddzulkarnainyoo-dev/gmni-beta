@@ -1,16 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FormKirimPesan } from "./FormKirimPesan";
+import {
+  dekripsiPesan,
+  simpanPesanCache,
+  ambilPesanCache,
+} from "@/lib/e2ee-klien";
 
 type PesanItem = {
   id: string;
   isi: string;
-  status: "TERKIRIM" | "DIBACA";
+  status: "TERKIRIM" | "DIBACA" | "DIHAPUS";
   tanggal: string;
   pengirimId: string;
   pengirim: { id: string; namaLengkap: string; username: string };
+  nonce?: string | null;
+  algoritma?: "NONE" | "AES_GCM";
+  versiKunci?: number;
+  diubahAt?: string | null;
 };
 
 type LawanBicara = {
@@ -37,12 +46,14 @@ function fmtJam(iso: string): string {
 export function JendelaChat({
   percakapanId,
   lawan,
-  pesan,
+  pesan: pesanMentah,
   userId,
   memuat,
   eror,
   onTerkirim,
   onKembali,
+  kunciVersiMap,
+  kunciAes,
 }: {
   percakapanId: string | null;
   lawan: LawanBicara;
@@ -53,8 +64,92 @@ export function JendelaChat({
   eror?: string | null;
   onTerkirim: (p: PesanItem) => void;
   onKembali: () => void;
+  /** Map versi kunci -> CryptoKey AES untuk dekripsi multi-versi (forward secrecy). */
+  kunciVersiMap?: Map<number, CryptoKey> | null;
+  /** Kunci simetri AES-GCM terbaru untuk enkripsi pesan baru (E2EE). */
+  kunciAes?: CryptoKey | null;
 }) {
   const bawahRef = useRef<HTMLDivElement>(null);
+  const [pesan, setPesan] = useState<PesanItem[]>(pesanMentah);
+
+  // Muat dari cache lokal jika ada (offline-first).
+  useEffect(() => {
+    if (!percakapanId) return;
+    void (async () => {
+      const cache = await ambilPesanCache(percakapanId);
+      if (cache.length > 0) {
+        setPesan(
+          cache.map((pesan) => ({
+            ...pesan,
+            status: "TERKIRIM",
+            pengirim: {
+              id: pesan.pengirimId,
+              namaLengkap: "",
+              username: "",
+            },
+          })),
+        );
+      }
+    })().catch((error: unknown) => {
+      console.error("[pesan] Gagal memuat cache lokal:", error);
+    });
+  }, [percakapanId]);
+
+  // Dekripsi pesan E2EE dengan semua versi kunci yang tersedia (forward secrecy).
+  const dekripsiSemua = useCallback(async (): Promise<PesanItem[]> => {
+    if (
+      !kunciVersiMap ||
+      kunciVersiMap.size === 0 ||
+      pesanMentah.length === 0
+    ) {
+      return pesanMentah;
+    }
+    const hasil: PesanItem[] = [];
+    for (const p of pesanMentah) {
+      if (
+        p.algoritma === "AES_GCM" &&
+        p.nonce &&
+        p.status !== "DIHAPUS" &&
+        p.versiKunci !== undefined
+      ) {
+        const kunci = kunciVersiMap.get(p.versiKunci);
+        if (kunci) {
+          try {
+            const isiDekrip = await dekripsiPesan(p.isi, p.nonce, kunci);
+            hasil.push({ ...p, isi: isiDekrip });
+            // Simpan ke cache lokal untuk offline.
+            if (percakapanId) {
+              void simpanPesanCache(percakapanId, {
+              id: p.id,
+              isi: isiDekrip,
+              tanggal: p.tanggal,
+              pengirimId: p.pengirimId,
+              }).catch((error: unknown) => {
+                console.error("[pesan] Gagal menyimpan cache lokal:", error);
+              });
+            }
+          } catch {
+            hasil.push({ ...p, isi: "[Pesan tidak dapat dibuka]" });
+          }
+        } else {
+          hasil.push({ ...p, isi: "[Kunci versi tidak tersedia]" });
+        }
+      } else {
+        hasil.push(p);
+      }
+    }
+    return hasil;
+  }, [pesanMentah, kunciVersiMap, percakapanId]);
+
+  useEffect(() => {
+    let aktif = true;
+    void dekripsiSemua().then((hasil) => {
+      if (aktif) setPesan(hasil);
+    });
+    return () => {
+      aktif = false;
+    };
+  }, [dekripsiSemua]);
 
   useEffect(() => {
     bawahRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -172,6 +267,7 @@ export function JendelaChat({
         userId={userId}
         onTerkirim={onTerkirim}
         modeTemp={percakapanId === "baru"}
+        kunciAes={kunciAes}
       />
     </section>
   );

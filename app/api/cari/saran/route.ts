@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export type SaranCari = {
-  tipe: "artikel" | "kategori" | "tag";
-  label: string;
-  sub: string;
-  href: string;
-};
+export type SaranCari =
+  | { tipe: "artikel"; label: string; sub: string; href: string }
+  | { tipe: "kategori"; label: string; sub: string; href: string }
+  | { tipe: "tag"; label: string; sub: string; href: string }
+  | {
+      tipe: "akun";
+      label: string;
+      sub: string;
+      href: string;
+      fotoProfil: string | null;
+      daerahAsal: string | null;
+      cabangDpc: string | null;
+      komisariat: string | null;
+    };
 
 const KUERI_MIN = 2;
 const KUERI_MAX = 60;
@@ -29,11 +37,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const [artikel, kategori, tag] = await Promise.all([
+    const [artikel, kategori, tag, akun] = await Promise.all([
       prisma.artikel.findMany({
         where: { status: "TERBIT", judul: { contains: q, mode: "insensitive" } },
         orderBy: [{ disematkan: "desc" }, { tanggalTerbit: "desc" }],
-        take: 4,
+        take: 3,
         select: {
           judul: true,
           slug: true,
@@ -43,14 +51,38 @@ export async function GET(request: Request) {
       prisma.kategori.findMany({
         where: { nama: { contains: q, mode: "insensitive" } },
         orderBy: [{ isTetap: "desc" }, { nama: "asc" }],
-        take: 2,
+        take: 1,
         select: { nama: true, slug: true },
       }),
       prisma.tag.findMany({
         where: { nama: { contains: q, mode: "insensitive" } },
         orderBy: { nama: "asc" },
-        take: 2,
+        take: 1,
         select: { nama: true, slug: true },
+      }),
+      prisma.user.findMany({
+        where: {
+          statusAkun: "AKTIF",
+          profilTersembunyi: false,
+          OR: [
+            { namaLengkap: { contains: q, mode: "insensitive" } },
+            { username: { contains: q, mode: "insensitive" } },
+            { bio: { contains: q, mode: "insensitive" } },
+            { daerahAsal: { contains: q, mode: "insensitive" } },
+            { cabangDpc: { contains: q, mode: "insensitive" } },
+            { komisariat: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        orderBy: { namaLengkap: "asc" },
+        take: 2,
+        select: {
+          namaLengkap: true,
+          username: true,
+          fotoProfil: true,
+          daerahAsal: true,
+          cabangDpc: true,
+          komisariat: true,
+        },
       }),
     ]);
 
@@ -72,6 +104,16 @@ export async function GET(request: Request) {
         label: `#${t.nama}`,
         sub: "Arsip tag",
         href: `/tag/${t.slug}`,
+      })),
+      ...akun.map((u) => ({
+        tipe: "akun" as const,
+        label: u.namaLengkap,
+        sub: `@${u.username}`,
+        href: `/profil/${u.username}`,
+        fotoProfil: u.fotoProfil,
+        daerahAsal: u.daerahAsal,
+        cabangDpc: u.cabangDpc,
+        komisariat: u.komisariat,
       })),
     ].slice(0, BATAS_SARAN);
 

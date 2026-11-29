@@ -38,9 +38,40 @@ type DataArtikelEdit = {
   kategoriId: string;
   visibilitasPenulis: VisibilitasPenulis;
   namaTampilanKustom: string | null;
+  gambarUtama?: string | null;
   status: StatusArtikel;
   tagIds: string[];
 };
+
+type StatusSimpan = "siap" | "menyimpan" | "tersimpan" | "gagal";
+type DataDraf = {
+  judul: string;
+  ringkasan: string;
+  konten: string;
+  kategoriId: string;
+  tagIds: string[];
+  visibilitas: VisibilitasPenulis;
+  namaSamaran: string;
+};
+
+function bacaDraf(kunci: string, kategori: KategoriOpsi[]): Partial<DataDraf> | null {
+  try {
+    const tersimpan = window.localStorage.getItem(kunci);
+    if (!tersimpan) return null;
+    const draf = JSON.parse(tersimpan) as Partial<DataDraf>;
+    return {
+      ...(typeof draf.judul === "string" ? { judul: draf.judul } : {}),
+      ...(typeof draf.ringkasan === "string" ? { ringkasan: draf.ringkasan } : {}),
+      ...(typeof draf.konten === "string" ? { konten: draf.konten } : {}),
+      ...(typeof draf.kategoriId === "string" && kategori.some((item) => item.id === draf.kategoriId) ? { kategoriId: draf.kategoriId } : {}),
+      ...(Array.isArray(draf.tagIds) ? { tagIds: draf.tagIds.filter((id): id is string => typeof id === "string") } : {}),
+      ...(draf.visibilitas === "ASLI" || draf.visibilitas === "SAMARAN" || draf.visibilitas === "REDAKSI" ? { visibilitas: draf.visibilitas } : {}),
+      ...(typeof draf.namaSamaran === "string" ? { namaSamaran: draf.namaSamaran } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
 
 const PILIHAN_VISIBILITAS: Array<{ nilai: VisibilitasPenulis; label: string; bantu: string }> = [
   {
@@ -76,34 +107,97 @@ export function FormArtikel({
   tags,
   buat = true,
   artikel,
+  pemilikId,
 }: {
   kategori: KategoriOpsi[];
   tags: TagOpsi[];
   buat?: boolean;
   artikel?: DataArtikelEdit;
+  pemilikId: string;
 }) {
   const router = useRouter();
-  const [judul, setJudul] = useState(artikel?.judul ?? "");
-  const [ringkasan, setRingkasan] = useState(artikel?.ringkasan ?? "");
-  const [konten, setKonten] = useState(() => (artikel ? htmlKeMdAman(artikel.konten) : ""));
-  const [kategoriId, setKategoriId] = useState(artikel?.kategoriId ?? kategori[0]?.id ?? "");
-  const [tagIds, setTagIds] = useState<string[]>(artikel?.tagIds ?? []);
+  const kunciDraf = `info-marhaen:draf:${pemilikId}:${artikel?.id ?? "baru"}`;
+  const [drafAwal] = useState<Partial<DataDraf> | null>(() => bacaDraf(kunciDraf, kategori));
+  const [judul, setJudul] = useState(drafAwal?.judul ?? artikel?.judul ?? "");
+  const [ringkasan, setRingkasan] = useState(drafAwal?.ringkasan ?? artikel?.ringkasan ?? "");
+  const [konten, setKonten] = useState(() => drafAwal?.konten ?? (artikel ? htmlKeMdAman(artikel.konten) : ""));
+  const [kategoriId, setKategoriId] = useState(drafAwal?.kategoriId ?? artikel?.kategoriId ?? kategori[0]?.id ?? "");
+  const [tagIds, setTagIds] = useState<string[]>(drafAwal?.tagIds ?? artikel?.tagIds ?? []);
   const [visibilitas, setVisibilitas] = useState<VisibilitasPenulis>(
-    artikel?.visibilitasPenulis ?? "ASLI",
+    drafAwal?.visibilitas ?? artikel?.visibilitasPenulis ?? "ASLI",
   );
-  const [namaSamaran, setNamaSamaran] = useState(artikel?.namaTampilanKustom ?? "");
+  const [namaSamaran, setNamaSamaran] = useState(drafAwal?.namaSamaran ?? artikel?.namaTampilanKustom ?? "");
   const [ajukan, setAjukan] = useState(false);
   const [pratinjau, setPratinjau] = useState(false);
   const [memuat, setMemuat] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(() => (drafAwal ? "Draf lokal dipulihkan dari perangkat ini." : null));
   const [unggahGambar, setUnggahGambar] = useState(false);
+  const [unggahCoverArtikel, setUnggahCoverArtikel] = useState(false);
+  const [gambarUtama, setGambarUtama] = useState(artikel?.gambarUtama ?? "");
   const [panel, setPanel] = useState(false);
+  const [fokus, setFokus] = useState(false);
+  const [statusSimpan, setStatusSimpan] = useState<StatusSimpan>("siap");
+  const [artikelId, setArtikelId] = useState(artikel?.id ?? "");
+  const autosaveSiap = useRef(false);
   const kontenRef = useRef<HTMLTextAreaElement>(null);
   const ringkasanRef = useRef<HTMLTextAreaElement>(null);
   const unggahGambarRef = useRef<HTMLInputElement>(null);
+  const unggahCoverArtikelRef = useRef<HTMLInputElement>(null);
 
   const pratinjauHtml = useMemo(() => mdKeHtmlAman(konten), [konten]);
+  const statistik = useMemo(() => {
+    const teks = konten.replace(/[#>*_`\[\]()!-]/g, " ").replace(/\s+/g, " ").trim();
+    const kata = teks ? teks.split(" ").length : 0;
+    const kalimat = teks ? Math.max(1, teks.split(/[.!?]+/).filter(Boolean).length) : 0;
+    const rataKata = kalimat ? kata / kalimat : 0;
+    return {
+      kata,
+      rataKata,
+      label: kata === 0 ? "Belum ada data" : rataKata <= 20 ? "Mudah diikuti" : rataKata <= 28 ? "Cukup padat" : "Perlu dipecah",
+    };
+  }, [konten]);
+  const slugPreview = judul.trim().toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").slice(0, 80) || "judul-artikel";
+
+  useEffect(() => {
+    autosaveSiap.current = true;
+  }, []);
+
+  const dataDraf = useMemo<DataDraf>(() => ({
+    judul,
+    ringkasan,
+    konten,
+    kategoriId,
+    tagIds,
+    visibilitas,
+    namaSamaran,
+  }), [judul, ringkasan, konten, kategoriId, tagIds, visibilitas, namaSamaran]);
+
+  useEffect(() => {
+    if (!autosaveSiap.current) return;
+    setStatusSimpan("menyimpan");
+    const timer = window.setTimeout(() => {
+      try { window.localStorage.setItem(kunciDraf, JSON.stringify({ ...dataDraf, disimpanAt: new Date().toISOString() })); setStatusSimpan("tersimpan"); }
+      catch { setStatusSimpan("gagal"); }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [dataDraf, kunciDraf]);
+
+  useEffect(() => {
+    if (!autosaveSiap.current || !kategoriId) return;
+    if (!artikelId && !judul.trim() && !ringkasan.trim() && !konten.trim()) return;
+    const timer = window.setTimeout(async () => {
+      setStatusSimpan("menyimpan");
+      try {
+        const res = await fetch("/api/artikel/draf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: artikelId || undefined, ...dataDraf }) });
+        const hasil = (await res.json()) as { ok?: boolean; id?: string };
+        if (!res.ok || !hasil.ok) throw new Error("autosave");
+        if (hasil.id && !artikelId) setArtikelId(hasil.id);
+        setStatusSimpan("tersimpan");
+      } catch { setStatusSimpan("gagal"); }
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [dataDraf, artikelId, kategoriId, judul, ringkasan, konten, kunciDraf]);
 
   useEffect(() => {
     const textarea = kontenRef.current;
@@ -138,6 +232,33 @@ export function FormArtikel({
       ta.focus();
       ta.setSelectionRange(hasil.posisi, hasil.posisi);
     });
+  }
+
+  /** Unggah gambar cover artikel (maks 2 MB) lalu simpan ke state gambarUtama. */
+  async function handleUnggahCoverArtikel(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUnggahCoverArtikel(true);
+    setEror(null);
+    setInfo(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("jenis", "artikel");
+      const res = await fetch("/api/media", { method: "POST", body: fd });
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      if (!res.ok || !data.ok || !data.url) {
+        setEror(data.error ?? "Upload gambar cover gagal. Coba gambar lain (maks 2 MB).");
+        return;
+      }
+      setGambarUtama(data.url);
+      setInfo("Gambar cover berhasil diunggah.");
+    } catch {
+      setEror("Tidak dapat menghubungi server untuk upload gambar cover.");
+    } finally {
+      setUnggahCoverArtikel(false);
+    }
   }
 
   /** Unggah gambar isi artikel (maks 2 MB) lalu sisip Markdown pada kursor. */
@@ -226,6 +347,7 @@ export function FormArtikel({
       judul,
       ringkasan,
       konten,
+      gambarUtama: gambarUtama || null,
       kategoriId,
       tagIds,
       visibilitasPenulis: visibilitas,
@@ -234,15 +356,15 @@ export function FormArtikel({
     };
 
     try {
-      const url = buat ? "/api/artikel" : `/api/artikel/${artikel!.id}`;
+      const url = artikelId ? `/api/artikel/${artikelId}` : "/api/artikel";
       const res = await fetch(url, {
         method: buat ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      let data: { ok?: boolean; error?: string; status?: string } = {};
+      let data: { ok?: boolean; error?: string; status?: string; id?: string } = {};
       try {
-        data = (await res.json()) as { ok?: boolean; error?: string; status?: string };
+        data = (await res.json()) as { ok?: boolean; error?: string; status?: string; id?: string };
       } catch {
         const teksMentah = (await res.text().catch(() => "")) || "";
         data = {
@@ -253,10 +375,13 @@ export function FormArtikel({
       }
       if (!res.ok || !data.ok) {
         setEror(data.error ?? "Gagal menyimpan artikel.");
+        setStatusSimpan("gagal");
         setMemuat(false);
         return;
       }
+      if (data.id && !artikelId) setArtikelId(data.id);
       if (buat) {
+        try { window.localStorage.removeItem(kunciDraf); } catch { /* abaikan */ }
         router.push("/dasbor/tulisan-saya");
         router.refresh();
         return;
@@ -267,6 +392,7 @@ export function FormArtikel({
           : `Tersimpan (status: ${data.status ?? "draft"}).`,
       );
       setAjukan(false);
+      setStatusSimpan("tersimpan");
       setMemuat(false);
       router.refresh();
     } catch {
@@ -276,8 +402,8 @@ export function FormArtikel({
   }
 
   return (
-    <form onSubmit={simpan} className="pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-6">
-      <div className="mb-4 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
+    <form onSubmit={simpan} className={`${fokus ? "editor-fokus" : ""} pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-6`}>
+      <div className="editor-chrome mb-4 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
         <p className="font-bold text-hitam-900">Cara menulis dan mengirim artikel:</p>
         <ol className="mt-1 list-inside list-decimal space-y-0.5">
           <li>Isi judul, ringkasan, kategori, dan isi tulisan minimal 40 karakter.</li>
@@ -293,6 +419,7 @@ export function FormArtikel({
             {buat ? "Tulisan Baru" : "Edit Tulisan"}
           </span>
           <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            <button type="button" onClick={() => setFokus((nilai) => !nilai)} className="min-h-10 flex-1 border border-hitam-200 bg-white px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-hitam-700 transition-colors hover:border-hitam-900 hover:text-hitam-900 sm:flex-none">{fokus ? "Keluar Fokus" : "Mode Fokus"}</button>
             <button
               type="button"
               onClick={() => setPanel(true)}
@@ -384,6 +511,56 @@ export function FormArtikel({
           />
         </label>
 
+        {gambarUtama && (
+          <div className="mt-4 block">
+            <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
+              Gambar Cover
+            </span>
+            <button
+              type="button"
+              onClick={() => unggahCoverArtikelRef.current?.click()}
+              disabled={unggahCoverArtikel}
+              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white disabled:opacity-50"
+              aria-label="Ganti gambar cover"
+            >
+              {unggahCoverArtikel ? "Mengunggah…" : "Ganti Cover"}
+            </button>
+            <input
+              ref={unggahCoverArtikelRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleUnggahCoverArtikel}
+              className="hidden"
+              aria-hidden
+              tabIndex={-1}
+            />
+          </div>
+        )}
+        {!gambarUtama && (
+          <div className="mt-4 block">
+            <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
+              Gambar Cover (opsional)
+            </span>
+            <button
+              type="button"
+              onClick={() => unggahCoverArtikelRef.current?.click()}
+              disabled={unggahCoverArtikel}
+              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white disabled:opacity-50"
+              aria-label="Unggah gambar cover"
+            >
+              {unggahCoverArtikel ? "Mengunggah…" : "Unggah Cover"}
+            </button>
+            <input
+              ref={unggahCoverArtikelRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleUnggahCoverArtikel}
+              className="hidden"
+              aria-hidden
+              tabIndex={-1}
+            />
+          </div>
+        )}
         <label className="mt-4 block">
           <span className="sr-only">Ringkasan</span>
           <textarea
@@ -396,6 +573,23 @@ export function FormArtikel({
             placeholder="Ringkasan singkat (opsional) — satu-dua kalimat pemikat pembaca."
           />
         </label>
+
+        <details className="editor-chrome mt-6 border border-hitam-200 bg-kertas-100 px-3 py-2">
+          <summary className="cursor-pointer font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-700">SEO &amp; keterbacaan</summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <div className="border border-hitam-200 bg-white p-3">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-400">Pratinjau hasil pencarian</p>
+              <p className="mt-2 truncate text-base font-semibold text-blue-800">{judul || "Judul artikel"}</p>
+              <p className="truncate text-xs text-green-700">infomarhaen.id/artikel/{slugPreview}</p>
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-hitam-500">{ringkasan || "Ringkasan artikel akan tampil di sini sebagai cuplikan pencarian."}</p>
+            </div>
+            <div className="border border-hitam-200 bg-white p-3 text-sm text-hitam-700">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-400">Keterbacaan ringan</p>
+              <p className="mt-2"><strong>{statistik.kata}</strong> kata · rata-rata <strong>{statistik.rataKata ? statistik.rataKata.toFixed(1) : "0"}</strong> kata/kalimat</p>
+              <p className="mt-1 text-xs text-hitam-500">{statistik.label}. Pecah kalimat panjang agar suara tulisan tetap lugas dan mudah diikuti.</p>
+            </div>
+          </div>
+        </details>
 
       {!pratinjau && (
         <div className="mt-8">
@@ -572,6 +766,11 @@ export function FormArtikel({
               </button>
             </>
           )}
+          <span className="font-mono text-[10px] uppercase tracking-widest text-hitam-400" role="status" aria-live="polite">
+            {statusSimpan === "menyimpan" && "Menyimpan..."}
+            {statusSimpan === "tersimpan" && "Tersimpan"}
+            {statusSimpan === "gagal" && "Gagal menyimpan"}
+          </span>
           <span className="ml-auto font-mono text-[10px] uppercase tracking-widest text-hitam-400">
             {konten.trim() ? `${konten.trim().split(/\s+/).length} kata` : "0 kata"}
           </span>
