@@ -29,12 +29,17 @@ const GAYA_TOMBOL =
 export function PanelKomentar({
   komentar,
   aktif,
+  nextCursor,
+  hasMore,
 }: {
   komentar: KomentarAdmin[];
   aktif: string;
+  nextCursor?: string | null;
+  hasMore?: boolean;
 }) {
   const router = useRouter();
   const [memuat, setMemuat] = useState<string | null>(null);
+  const [memuatMuatLebih, setMemuatMuatLebih] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
   const [eror, setEror] = useState<string | null>(null);
 
@@ -86,6 +91,18 @@ export function PanelKomentar({
       setEror("Tidak dapat menghubungi server.");
     } finally {
       setMemuat(null);
+    }
+  }
+
+  async function muatLebih() {
+    if (!nextCursor || memuatMuatLebih) return;
+    setMemuatMuatLebih(true);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("cursor", nextCursor);
+      router.push(url.toString());
+    } finally {
+      setMemuatMuatLebih(false);
     }
   }
 return (
@@ -204,6 +221,18 @@ return (
             </li>
           ))}
         </ul>
+      )}
+
+      {hasMore && nextCursor && (
+        <div className="mt-6 flex justify-center">
+          <button
+            onClick={muatLebih}
+            disabled={memuatMuatLebih}
+            className="border-2 border-hitam-900 px-6 py-2 font-mono text-[11px] font-bold uppercase tracking-widest transition-colors hover:bg-hitam-900 hover:text-white disabled:opacity-50"
+          >
+            {memuatMuatLebih ? "Memuat..." : "Muat Lebih Banyak"}
+          </button>
+        </div>
       )}
     </div>
   );

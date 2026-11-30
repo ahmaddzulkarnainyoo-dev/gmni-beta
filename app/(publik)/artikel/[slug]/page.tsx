@@ -44,8 +44,10 @@ export async function generateMetadata({
 
 export default async function HalamanArtikel({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ cursor?: string }>;
 }) {
   const { slug } = await params;
   const artikel = await prisma.artikel.findFirst({
@@ -87,17 +89,25 @@ export default async function HalamanArtikel({
     },
   });
 
+  const { cursor } = await searchParams;
+  const KOMENTAR_TAKE = 20;
+
   const [komentar, sesi] = await Promise.all([
     prisma.komentar.findMany({
       where: { artikelId: artikel.id, status: "TAMPIL" },
       orderBy: { tanggal: "desc" },
-      take: 100,
+      take: KOMENTAR_TAKE + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: {
         penulis: { select: { id: true, namaLengkap: true, username: true } },
       },
     }),
     getSessionUser(),
   ]);
+
+  const hasMore = komentar.length > KOMENTAR_TAKE;
+  const komentarHalaman = hasMore ? komentar.slice(0, KOMENTAR_TAKE) : komentar;
+  const nextCursor = hasMore ? komentarHalaman[KOMENTAR_TAKE - 1]?.id : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
@@ -182,9 +192,12 @@ export default async function HalamanArtikel({
       <BagianKomentar
         slug={artikel.slug}
         jumlah={artikel.jumlahKomentar}
-        komentar={komentar}
+        komentar={komentarHalaman}
         login={Boolean(sesi)}
         namaUser={sesi?.name ?? ""}
+        userId={sesi?.id ?? null}
+        nextCursor={nextCursor}
+        hasMore={hasMore}
       />
 
       {terkait.length > 0 && (

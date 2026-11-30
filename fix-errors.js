@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 
 // 1. Fix FormArtikel.tsx
 let p = 'f:\\gmni web\\components\\dasbor\\FormArtikel.tsx';

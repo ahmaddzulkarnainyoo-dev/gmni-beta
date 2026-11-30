@@ -28,6 +28,24 @@ const BATAS_GAGAL_OTP = 5;
 const DURASI_KUNCI_MS = 15 * 60 * 1000;
 const AUTH_SECRET = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
 
+// Jangan mengambil seluruh kolom User saat login. Kolom fitur opsional yang
+// belum termigrasi di environment lama tidak boleh memblokir autentikasi.
+const AUTH_USER_SELECT = {
+  id: true,
+  email: true,
+  namaLengkap: true,
+  username: true,
+  roleId: true,
+  statusAkun: true,
+  passwordHash: true,
+  is2FAEnabled: true,
+  totpSecret: true,
+  totpKunciSampai: true,
+  totpUpayaGagal: true,
+  recoveryKodes: true,
+  role: { select: { nama: true, permissions: { select: { permission: { select: { kode: true } } } } } },
+} as const;
+
 if (process.env.NODE_ENV === "production" && !AUTH_SECRET) {
   throw new Error("AUTH_SECRET atau NEXTAUTH_SECRET wajib diatur di production.");
 }
@@ -97,24 +115,18 @@ export const authOptions: NextAuthOptions = {
         try {
           user = await prisma.user.findUnique({
             where: { nim: nimUpper },
-            include: {
-              role: { include: { permissions: { include: { permission: true } } } },
-            },
+            select: AUTH_USER_SELECT,
           });
           if (!user && bentukEmail) {
             // Fallback email (backward compat) + pencarian case-insensitive.
             user = await prisma.user.findUnique({
               where: { email: emailLower },
-              include: {
-                role: { include: { permissions: { include: { permission: true } } } },
-              },
+              select: AUTH_USER_SELECT,
             });
             if (!user) {
               user = await prisma.user.findFirst({
                 where: { email: { equals: emailLower, mode: "insensitive" } },
-                include: {
-                  role: { include: { permissions: { include: { permission: true } } } },
-                },
+                select: AUTH_USER_SELECT,
               });
             }
           }

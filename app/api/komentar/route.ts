@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       request.headers.get("x-real-ip")?.trim() ??
       "tanpa-ip";
     const kunciRateLimit = penulisId ? `komentar:user:${penulisId}` : `komentar:ip:${alamatIp}`;
-    if (!lewatRateLimit(kunciRateLimit, penulisId ? 10 : 5, 60_000)) {
+    if (!(await lewatRateLimit(kunciRateLimit, penulisId ? 10 : 5, 60_000))) {
       return NextResponse.json(
         { error: "Terlalu banyak komentar. Coba lagi sebentar lagi." },
         { status: 429 },

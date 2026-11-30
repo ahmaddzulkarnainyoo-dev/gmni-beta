@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
 import { PanelKomentar } from "@/components/admin/PanelKomentar";
 
 export const metadata: Metadata = { title: "Moderasi Komentar" };
@@ -9,11 +8,11 @@ export const dynamic = "force-dynamic";
 export default async function HalamanKomentarAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; cursor?: string }>;
 }) {
   await requirePermission("komentar.moderasi");
 
-  const { status } = await searchParams;
+  const { status, cursor } = await searchParams;
   const f = (status ?? "SEMUA").toUpperCase();
   const filter =
     f === "DILAPORKAN"
@@ -24,22 +23,12 @@ export default async function HalamanKomentarAdmin({
           ? "DISEMBUNYIKAN"
           : "SEMUA";
 
-  const where =
-    filter === "SEMUA"
-      ? {}
-      : filter === "DILAPORKAN"
-        ? { status: "TAMPIL" as const, jumlahLaporan: { gt: 0 } }
-        : { status: filter as "TAMPIL" | "DISEMBUNYIKAN" };
+  const take = 20;
 
-  const komentar = await prisma.komentar.findMany({
-    where,
-    orderBy: [{ jumlahLaporan: "desc" }, { tanggal: "desc" }],
-    take: 100,
-    include: {
-      artikel: { select: { judul: true, slug: true } },
-      penulis: { select: { id: true, namaLengkap: true, username: true } },
-    },
-  });
+  const { komentar, nextCursor, hasMore } = await fetch(
+    `/api/admin/komentar?status=${filter}&cursor=${cursor ?? ""}&take=${take}`,
+    { cache: "no-store" }
+  ).then((res) => res.json());
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -53,7 +42,16 @@ export default async function HalamanKomentarAdmin({
       </div>
       <PanelKomentar
         aktif={filter}
-        komentar={komentar.map((k) => ({
+        komentar={komentar.map((k: {
+          id: string;
+          isi: string;
+          status: "TAMPIL" | "DISEMBUNYIKAN";
+          jumlahLaporan: number;
+          tanggal: Date;
+          namaTamu: string | null;
+          artikel: { judul: string; slug: string };
+          penulis: { id: string; namaLengkap: string; username: string } | null;
+        }) => ({
           id: k.id,
           isi: k.isi,
           status: k.status,
@@ -63,6 +61,8 @@ export default async function HalamanKomentarAdmin({
           artikel: { judul: k.artikel.judul, slug: k.artikel.slug },
           penulis: k.penulis,
         }))}
+        nextCursor={nextCursor}
+        hasMore={hasMore}
       />
     </div>
   );
