@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { LogoGMNI } from "@/components/brand/LogoGMNI";
 
 /**
  * Hero gambar artikel dengan fallback aman.
@@ -31,8 +30,15 @@ export function HeroGambarArtikel({
   if (!src || srcGagal === src) {
     return (
       <div className={className}>
-        <div className="absolute inset-0 grid place-items-center bg-hitam-900">
-          <LogoGMNI warne="putih" className={logoClassName} />
+        <div className="absolute inset-0 grid place-items-center bg-hitam-100">
+          <div className="text-center px-4">
+            <div className="mx-auto h-14 w-14 rounded-full border-4 border-hitam-300 flex items-center justify-center">
+              <span className="text-hitam-500 font-mono text-sm font-bold">GMNI</span>
+            </div>
+            <p className="mt-3 text-xs font-mono text-hitam-400 uppercase tracking-tighter">
+              Gambar tidak tersedia
+            </p>
+          </div>
         </div>
       </div>
     );
