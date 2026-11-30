@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const take = Math.min(Math.max(Number(url.searchParams.get("take") ?? 20), 1), 50);
   const posts = await prisma.postinganKader.findMany({
-    where: { status: "TERBIT", penulis: { statusAkun: "AKTIF" } },
+    where: { status: "TERBIT", penulis: { statusAkun: "AKTIF", OR: [{ profilTersembunyi: false }, ...(user ? [{ id: user.id }] : [])] } },
     orderBy: { createdAt: "desc" },
     take,
     select: PILIH_POSTINGAN,

@@ -799,6 +799,11 @@ model PengaturanSitus {
   waKontak         String?
   maintenanceMode  Boolean  @default(false)
   maintenancePesan String?
+  /// Branding / tampilan situs (halaman /admin/tampilan)
+  logoUrl          String?    /// URL logo situs (object storage / publik)
+  faviconUrl       String?    /// URL favicon situs
+  warnaPrima       String?    /// kode warna hex utama (mis. #C41E3A)
+  warnaAksen       String?    /// kode warna hex aksen (mis. #000000)
   diubahOlehId     String?
   diubahOleh       User?    @relation("PengaturanSitusOleh", fields: [diubahOlehId], references: [id], onDelete: SetNull)
   updatedAt        DateTime @updatedAt
@@ -987,6 +992,7 @@ model PostinganKader {
   isi         String   @db.Text
   gambarUrl   String?
   status      String   @default("TERBIT")
+  jumlahLaporan Int    @default(0)
   reaksi      ReaksiPostingan[]
   komentar    KomentarPostingan[]
   createdAt   DateTime @default(now())
@@ -1017,6 +1023,7 @@ model KomentarPostingan {
   penulis     User           @relation(fields: [penulisId], references: [id], onDelete: Cascade)
   isi         String         @db.Text
   status      StatusKomentar @default(TAMPIL)
+  jumlahLaporan Int           @default(0)
   createdAt   DateTime       @default(now())
 
   @@index([postinganId, createdAt])

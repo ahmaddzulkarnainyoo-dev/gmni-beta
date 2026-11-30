@@ -35,6 +35,22 @@ export async function PATCH(request: Request) {
     );
   }
 
+  // Validasi warna hex (opsional, boleh kosong)
+  const warnaPrima = teks(body.warnaPrima, 7);
+  if (warnaPrima !== undefined && !/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(warnaPrima)) {
+    return NextResponse.json(
+      { error: "Warna prima harus format hex (mis. #C41E3A atau #C13)." },
+      { status: 400 }
+    );
+  }
+  const warnaAksen = teks(body.warnaAksen, 7);
+  if (warnaAksen !== undefined && !/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(warnaAksen)) {
+    return NextResponse.json(
+      { error: "Warna aksen harus format hex (mis. #000000 atau #000)." },
+      { status: 400 }
+    );
+  }
+
   const sebelum = await prisma.pengaturanSitus.findUnique({ where: { id: "utama" } });
   const data = {
     ...(namaSitus !== undefined ? { namaSitus } : {}),
@@ -43,6 +59,10 @@ export async function PATCH(request: Request) {
     waKontak: waKontak ?? null,
     maintenanceMode: body.maintenanceMode === true,
     maintenancePesan: teks(body.maintenancePesan, 300) ?? null,
+    ...(warnaPrima !== undefined ? { warnaPrima } : {}),
+    ...(warnaAksen !== undefined ? { warnaAksen } : {}),
+    logoUrl: teks(body.logoUrl, 255) ?? null,
+    faviconUrl: teks(body.faviconUrl, 255) ?? null,
     diubahOlehId: user.id,
   };
 
@@ -64,8 +84,15 @@ export async function PATCH(request: Request) {
         dataSebelum: {
           nama: sebelum?.namaSitus ?? null,
           maintenance: sebelum?.maintenanceMode ?? false,
+          warnaPrima: sebelum?.warnaPrima ?? null,
+          warnaAksen: sebelum?.warnaAksen ?? null,
         },
-        dataSesudah: { nama: namaSitus, maintenance: data.maintenanceMode },
+        dataSesudah: {
+          nama: namaSitus,
+          maintenance: data.maintenanceMode,
+          warnaPrima: data.warnaPrima ?? null,
+          warnaAksen: data.warnaAksen ?? null,
+        },
       },
     }),
   ]);

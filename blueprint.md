@@ -4,6 +4,8 @@
 **Tipe dokumen:** Blueprint teknis & produk — ditujukan untuk dibaca oleh AI (developer agent) maupun manusia (developer, admin GMNI, kader) yang akan membangun, meneruskan, atau memelihara proyek ini.
 **Cara membaca dokumen ini:** Baca berurutan dari atas ke bawah. Setiap bagian saling bergantung. Jangan mulai coding sebelum memahami Bagian 1–4 (Visi, Peran, Alur Editorial, Arsitektur Informasi).
 
+**Panduan engagement:** Strategi, prinsip, prioritas fitur, metrik, dan aturan implementasi engagement kader dijelaskan lebih rinci di [`blueprint_engagement.md`](./blueprint_engagement.md). Setiap agen AI atau manusia yang mengerjakan fitur sosial, profil, feed, postingan, notifikasi, gamifikasi, atau ruang obrolan WAJIB membaca panduan tersebut terlebih dahulu dan menjadikannya acuan bersama blueprint ini.
+
 ---
 
 ## DAFTAR ISI

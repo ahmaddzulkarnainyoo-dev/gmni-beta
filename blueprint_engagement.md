@@ -1,0 +1,316 @@
+# BLUEPRINT ENGAGEMENT: JARINGAN KADER & RUANG PERGERAKAN
+
+**Status dokumen:** Panduan kerja v1.0  
+**Ditujukan untuk:** Agen AI, developer, designer, product owner, admin, dan pengelola komunitas  
+**Dokumen induk:** [`blueprint.md`](./blueprint.md)
+
+## 1. Cara menggunakan dokumen ini
+
+Dokumen ini adalah panduan khusus untuk membangun engagement di Info Marhaen. Baca sebelum mengubah atau membuat fitur yang berhubungan dengan profil, postingan, feed, komentar, reaksi, follow, notifikasi, gamifikasi, DM, atau group chat.
+
+Urutan kerja wajib:
+
+1. Baca [`blueprint.md`](./blueprint.md), terutama visi produk, prinsip keamanan, RBAC, skema data, dan roadmap.
+2. Baca dokumen ini dari Bagian 1 sampai Bagian 10.
+3. Audit fitur yang sudah ada di repository sebelum membuat model, route, atau komponen baru.
+4. Tentukan fase pekerjaan. Jangan mengambil fitur fase berikutnya hanya karena terlihat menarik.
+5. Setelah implementasi, jalankan typecheck, validasi schema, dan uji alur pengguna utama.
+
+Jika instruksi di dokumen ini bertentangan dengan permintaan pemilik proyek, minta keputusan pemilik proyek dan catat keputusan tersebut di changelog atau commit message. Jangan mengubah prinsip keamanan, privasi, anonimitas, dan moderasi secara diam-diam.
+
+## 2. Masalah produk yang ingin diselesaikan
+
+Info Marhaen tidak boleh berhenti sebagai tempat membaca atau memajang artikel. Kader Gen Z perlu alasan untuk:
+
+- kembali setiap hari atau setiap minggu;
+- menunjukkan identitas, minat, dan kontribusinya;
+- menyampaikan gagasan tanpa harus menulis artikel panjang;
+- mendapatkan respons dari kader lain;
+- menemukan komunitas berdasarkan isu, daerah, komisariat, atau kegiatan;
+- merasa kontribusinya diakui dan punya dampak.
+
+Masalah utama yang harus diselesaikan adalah belum adanya lingkaran sosial harian yang menghubungkan konten, percakapan, pengakuan, dan rasa memiliki.
+
+## 3. Model engagement
+
+Semua fitur engagement harus memperkuat loop berikut:
+
+```text
+Menemukan isu atau prompt
+        ↓
+Membaca, merespons, atau membuat suara
+        ↓
+Menerima komentar, apresiasi, follow, atau undangan diskusi
+        ↓
+Masuk ke ruang atau event yang relevan
+        ↓
+Kembali karena ada percakapan dan aktivitas baru
+```
+
+Empat lapisan produk:
+
+1. **Identity** — profil kader yang lengkap, aman, dan layak dibagikan.
+2. **Expression** — posting singkat, komentar, artikel, polling, dan respons isu.
+3. **Interaction** — apresiasi, balasan, follow, notifikasi, dan percakapan.
+4. **Belonging** — ruang berdasarkan DPC, komisariat, isu, event, atau kaderisasi.
+
+Fitur yang tidak memperkuat salah satu lapisan tersebut harus diprioritaskan rendah.
+
+## 4. Prinsip produk engagement
+
+### 4.1 Aktivitas harus bermakna
+
+Jangan memberikan poin hanya untuk klik, scroll, atau spam. Poin dan badge harus mengikuti kontribusi yang bermakna: tulisan, komentar yang tampil, diskusi, kehadiran event, atau kontribusi komunitas.
+
+### 4.2 Posting ringan harus melengkapi artikel
+
+Artikel adalah produk redaksi dan membutuhkan proses review. Posting kader adalah ruang ekspresi cepat. Jangan mencampur keduanya sehingga posting ringan dianggap sudah melewati proses editorial.
+
+### 4.3 Konten dan percakapan harus punya konteks
+
+Dorong diskusi yang terhubung ke artikel, isu, daerah, komisariat, atau event. Group chat kosong lebih buruk daripada ruang kecil yang memiliki tujuan jelas.
+
+### 4.4 Pengguna harus punya kontrol
+
+Pengguna harus bisa mengatur visibilitas profil, menerima atau menolak interaksi tertentu, melaporkan penyalahgunaan, memblokir akun, dan memahami kenapa sebuah konten muncul.
+
+### 4.5 Engagement tidak boleh mengorbankan keamanan
+
+Anonimitas tulisan, E2EE DM, privasi profil, audit akses, rate limit, dan moderasi adalah bagian dari engagement. Kader tidak akan aktif jika merasa ruang ini tidak aman.
+
+### 4.6 Jangan mengandalkan notifikasi untuk menutup produk yang sepi
+
+Notifikasi hanya boleh mengabarkan aktivitas yang relevan. Dilarang membuat notifikasi palsu, spam, atau sengaja menekan rasa takut kehilangan tanpa aktivitas nyata.
+
+## 5. Prioritas fitur
+
+### P0 — Fondasi interaksi
+
+Fitur yang harus tersedia sebelum membangun komunitas besar:
+
+- profil publik dengan foto, bio, DPC, komisariat, fokus isu, tulisan, posting, badge, dan statistik;
+- posting ringan kader dengan batas panjang yang jelas;
+- feed kader berisi posting, artikel, prompt, dan aktivitas akun yang diikuti;
+- komentar dan balasan yang dimoderasi;
+- apresiasi atau reaksi;
+- follow kader;
+- notifikasi untuk interaksi nyata;
+- pelaporan, block, dan rate limit;
+- halaman onboarding yang mendorong pengguna melengkapi profil dan mengikuti beberapa akun.
+
+### P1 — Komunitas terarah
+
+- ruang berdasarkan DPC atau komisariat;
+- ruang berdasarkan isu;
+- event dan RSVP;
+- pinned post dan aturan ruang;
+- moderator ruang;
+- digest mingguan;
+- polling dan prompt berkala;
+- rekomendasi kader berdasarkan topik dan wilayah.
+
+### P2 — Kolaborasi dan kedalaman
+
+- thread diskusi;
+- kolaborasi artikel;
+- draft terbuka untuk review kader;
+- mentor–mentee;
+- tantangan menulis atau membaca;
+- koleksi bacaan bersama;
+- integrasi share ke media sosial;
+- ranking komunitas yang transparan.
+
+### Fitur yang ditunda
+
+Live streaming, video pendek, marketplace, algoritma rekomendasi kompleks, dan group chat dengan banyak mode tidak boleh dikerjakan sebelum P0 aktif dan memiliki data penggunaan yang cukup.
+
+## 6. Spesifikasi pengalaman utama
+
+### 6.1 Onboarding kader baru
+
+Tujuan onboarding bukan hanya membuat akun, tetapi menghasilkan interaksi pertama.
+
+Alur minimum:
+
+1. Lengkapi foto dan bio.
+2. Pilih DPC, komisariat, dan maksimal lima fokus isu.
+3. Ikuti minimal tiga kader atau ruang yang relevan.
+4. Tampilkan prompt pertama.
+5. Arahkan pengguna untuk menulis respons atau posting pertama.
+
+Success state harus menunjukkan tindakan berikutnya, bukan hanya pesan “akun berhasil dibuat”.
+
+### 6.2 Profil kader
+
+Profil adalah identitas digital kader, bukan CV kosong. Minimal menampilkan:
+
+- nama, username, foto, bio, daerah, DPC, komisariat;
+- fokus isu;
+- artikel terbit yang aman ditampilkan;
+- posting terbaru;
+- badge dan pencapaian;
+- jumlah pengikut dan akun yang diikuti;
+- kontribusi yang relevan;
+- tombol ikuti dan ajak diskusi jika diizinkan;
+- kontrol privasi yang mudah ditemukan.
+
+Artikel samaran atau redaksi tidak boleh ditautkan ke identitas asli. Profil tersembunyi harus tetap menghormati aturan anonimitas dan tidak membocorkan metadata sensitif.
+
+### 6.3 Suara Kader
+
+Posting ringan harus terasa cepat, sederhana, dan punya alasan untuk dibalas.
+
+Format MVP:
+
+- teks 3–1.000 karakter;
+- gambar opsional;
+- tautan artikel opsional;
+- tag atau isu opsional;
+- apresiasi, komentar, bagikan, dan laporkan;
+- status moderasi;
+- timestamp dan identitas penulis sesuai pengaturan privasi.
+
+Prompt yang baik bersifat spesifik dan membuka ruang pengalaman kader, misalnya isu daerah, pengalaman kaderisasi, atau respons terhadap artikel.
+
+### 6.4 Feed
+
+Feed awal harus dapat dijelaskan, bukan black box. Urutan MVP:
+
+1. posting terbaru dari akun yang diikuti;
+2. artikel terbaru dan artikel terkait;
+3. prompt atau event aktif;
+4. posting publik kader lain yang aman ditampilkan.
+
+Hindari ranking berbasis engagement semata karena dapat mengangkat kontroversi, spam, atau brigading. Sediakan tab “Mengikuti” dan “Terbaru” agar pengguna memiliki kontrol.
+
+### 6.5 Ruang komunitas
+
+Group chat tidak boleh dimodelkan sebagai DM dengan anggota tambahan. DM saat ini adalah percakapan 1-on-1 dan memiliki kebutuhan E2EE sendiri. Ruang komunitas harus memiliki model, izin, moderator, retensi, dan desain enkripsi yang jelas.
+
+Setiap ruang minimal memiliki:
+
+- nama, tujuan, deskripsi, dan topik;
+- jenis ruang: DPC, komisariat, isu, atau event;
+- admin dan moderator;
+- anggota dan aturan bergabung;
+- pinned post;
+- mute, report, block, dan pengelolaan anggota;
+- kebijakan retensi pesan;
+- indikator aktivitas terakhir.
+
+Mulai dari sedikit ruang yang benar-benar memiliki pengelola. Jangan membuat ratusan ruang kosong secara otomatis.
+
+## 7. Data, API, dan arsitektur
+
+Sebelum menambah model, cari model yang sudah ada di [`prisma/schema.prisma`](./prisma/schema.prisma), helper di [`lib/`](./lib), dan route terkait. Jangan membuat duplikasi user, notifikasi, komentar, atau reaction tanpa alasan yang terdokumentasi.
+
+Entitas engagement yang direkomendasikan:
+
+```text
+PostinganKader
+ReaksiPostingan
+KomentarPostingan
+Ruang
+AnggotaRuang
+ModeratorRuang
+PesanRuang
+Event
+KeikutsertaanEvent
+```
+
+Setiap endpoint wajib:
+
+- memvalidasi sesi aktif dan permission;
+- memvalidasi panjang dan bentuk input di server;
+- menerapkan rate limit pada aksi yang dapat dispam;
+- tidak mempercayai data dari client;
+- tidak membocorkan identitas penulis anonim;
+- mengembalikan pesan error yang aman dan dapat dipahami;
+- mencatat aktivitas penting secara idempotent bila masuk gamifikasi.
+
+Untuk operasi reaction, gunakan unique constraint per pengguna dan konten agar klik berulang tidak menggandakan data. Untuk feed, gunakan pagination atau cursor saat volume mulai bertambah.
+
+## 8. Gamifikasi dan moderasi
+
+### 8.1 Gamifikasi
+
+Badge harus memberi pengakuan terhadap kontribusi, bukan memancing spam. Contoh kategori:
+
+- Penulis pertama.
+- Konsisten berdiskusi.
+- Penggerak ruang.
+- Kontributor event.
+- Kader dengan kontribusi lintas wilayah.
+
+Leaderboard harus transparan: jelaskan aktivitas yang dihitung, periode, pengecualian anonim, dan cara menangani konten yang dihapus.
+
+### 8.2 Moderasi
+
+Setiap fitur sosial wajib memiliki:
+
+- tombol laporkan;
+- status moderasi;
+- block atau mute sesuai konteks;
+- rate limit;
+- panel admin untuk meninjau laporan;
+- jejak audit untuk tindakan moderator;
+- aturan banding atau pemulihan bila konten keliru diturunkan.
+
+Jangan menambahkan fitur viral sebelum jalur moderasi minimum tersedia.
+
+## 9. Metrik keberhasilan
+
+Pantau metrik berikut secara mingguan:
+
+- profile completion rate;
+- waktu dari registrasi ke interaksi pertama;
+- persentase pengguna yang membuat posting pertama;
+- posting aktif per minggu;
+- komentar per posting;
+- persentase pengguna yang mengikuti akun lain;
+- D1, D7, dan D30 retention;
+- pengguna aktif mingguan dan bulanan;
+- event RSVP dan kehadiran aktual;
+- ruang aktif versus ruang kosong;
+- notifikasi yang dibuka;
+- laporan penyalahgunaan dan waktu penyelesaiannya.
+
+Jangan menganggap jumlah pageview sebagai engagement yang sehat. Engagement sehat menghasilkan kontribusi, respons, hubungan, dan kunjungan ulang yang bermakna.
+
+## 10. Checklist implementasi untuk AI atau manusia
+
+Sebelum coding:
+
+- [ ] Membaca [`blueprint.md`](./blueprint.md) dan dokumen ini.
+- [ ] Mengidentifikasi fitur dan model yang sudah ada.
+- [ ] Menentukan fase P0, P1, atau P2.
+- [ ] Menulis acceptance criteria singkat.
+- [ ] Menentukan dampak terhadap privasi, anonimitas, RBAC, dan moderasi.
+
+Saat coding:
+
+- [ ] Mengikuti konvensi folder dan penamaan repository.
+- [ ] Memakai helper auth/session yang sudah ada.
+- [ ] Memvalidasi input di server.
+- [ ] Menambahkan migration bila schema berubah.
+- [ ] Menambahkan notifikasi hanya untuk aktivitas nyata.
+- [ ] Tidak merusak E2EE DM atau jalur anonimitas artikel.
+- [ ] Menjaga tampilan mobile dan aksesibilitas dasar.
+
+Sebelum menyerahkan pekerjaan:
+
+- [ ] Menjalankan `npm run typecheck`.
+- [ ] Menjalankan `npx prisma validate` bila schema berubah.
+- [ ] Menjalankan lint dan membedakan error baru dari error lama.
+- [ ] Menguji alur login, pengguna tanpa izin, pengguna tersembunyi, dan konten anonim.
+- [ ] Menguji rate limit, report, dan validasi input.
+- [ ] Menjelaskan file yang berubah, migration yang diperlukan, dan risiko yang masih terbuka.
+
+## 11. Keputusan awal yang disepakati
+
+- Pusat engagement adalah feed + Suara Kader + profil, bukan group chat semata.
+- Artikel tetap melewati alur redaksi; posting ringan tidak menggantikannya.
+- Group chat dibangun sebagai Ruang dengan konteks, bukan perluasan diam-diam dari DM 1-on-1.
+- Profil tersembunyi dan artikel anonim harus tetap aman dari leaderboard, pencarian, link, dan metadata publik.
+- Setiap fitur sosial wajib memiliki moderasi dasar.
+- Prioritas ditentukan dari dampak terhadap kontribusi dan retensi, bukan dari banyaknya fitur.

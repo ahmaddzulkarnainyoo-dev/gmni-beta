@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
+import { lewatRateLimit } from "@/lib/rate-limit";
 
 /**
  * POST /api/admin/leaderboard/ajus — penyesuaian poin manual (khusus Super
@@ -9,6 +10,13 @@ import { requirePermission } from "@/lib/session";
  */
 export async function POST(request: Request) {
   const user = await requirePermission("leaderboard.override");
+
+  if (!lewatRateLimit(`admin:ajus-poin:${user.id}`, 10, 60_000)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak penyesuaian poin. Coba lagi dalam satu menit." },
+      { status: 429 },
+    );
+  }
 
   let body: Record<string, unknown>;
   try {

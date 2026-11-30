@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
+import { lewatRateLimit } from "@/lib/rate-limit";
 
 /** Membuat token undangan kader (sekali pakai) untuk akun [id]. */
 export async function POST(
@@ -10,6 +11,13 @@ export async function POST(
 ) {
   const { id } = await params;
   const user = await requirePermission("pengguna.undang");
+
+  if (!lewatRateLimit(`admin:undangan:${user.id}`, 5, 60_000)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan undangan. Coba lagi dalam satu menit." },
+      { status: 429 },
+    );
+  }
 
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) {

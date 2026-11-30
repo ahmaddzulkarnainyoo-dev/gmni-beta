@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
+import { lewatRateLimit } from "@/lib/rate-limit";
 import {
   MASA_PEMULIHAN_ADMIN_JAM,
   tokenPemulihanBaru,
@@ -19,6 +20,13 @@ export async function POST(
 ) {
   const { id } = await params;
   const user = await requirePermission("pengguna.suspend");
+
+  if (!lewatRateLimit(`admin:reset-sandi:${user.id}`, 5, 60_000)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan reset sandi. Coba lagi dalam satu menit." },
+      { status: 429 },
+    );
+  }
 
   if (id === user.id) {
     return NextResponse.json(
