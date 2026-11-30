@@ -13,6 +13,7 @@ export type ArticleShareCardCanvasProps = {
   format: "feed" | "story";
   tema: "kertas" | "merah" | "gelap";
   onReady?: (ready: boolean) => void;
+  onCoverError?: (failed: boolean) => void;
 };
 
 const WARNA = {
@@ -77,6 +78,27 @@ function gambarLogo(ctx: CanvasRenderingContext2D, warna: string, x: number, y: 
   ctx.restore();
 }
 
+function gambarCover(ctx: CanvasRenderingContext2D, cover: HTMLImageElement, x: number, y: number, lebar: number, tinggi: number, overlay: string) {
+  const rasioSumber = cover.naturalWidth / cover.naturalHeight;
+  const rasioTujuan = lebar / tinggi;
+  let sumberX = 0;
+  let sumberY = 0;
+  let sumberLebar = cover.naturalWidth;
+  let sumberTinggi = cover.naturalHeight;
+  if (rasioSumber > rasioTujuan) {
+    sumberLebar = cover.naturalHeight * rasioTujuan;
+    sumberX = (cover.naturalWidth - sumberLebar) / 2;
+  } else {
+    sumberTinggi = cover.naturalWidth / rasioTujuan;
+    sumberY = (cover.naturalHeight - sumberTinggi) / 2;
+  }
+  ctx.save();
+  ctx.drawImage(cover, sumberX, sumberY, sumberLebar, sumberTinggi, x, y, lebar, tinggi);
+  ctx.fillStyle = overlay;
+  ctx.fillRect(x, y, lebar, tinggi);
+  ctx.restore();
+}
+
 function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasProps, cover?: HTMLImageElement | null) {
   const lebar = 1080;
   const tinggi = props.format === "story" ? 1920 : 1350;
@@ -91,16 +113,8 @@ function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasPro
   ctx.fillStyle = warna.latar;
   ctx.fillRect(0, 0, lebar, tinggi);
 
-  if (cover && props.format === "feed") {
-    ctx.save();
-    ctx.globalAlpha = 0.28;
-    ctx.drawImage(cover, 0, 0, lebar, 510);
-    ctx.restore();
-    ctx.fillStyle = warna.latar;
-    ctx.globalAlpha = 0.82;
-    ctx.fillRect(0, 0, lebar, 510);
-    ctx.globalAlpha = 1;
-  }
+  const tinggiCover = props.format === "story" ? 680 : 460;
+  if (cover) gambarCover(ctx, cover, 0, 0, lebar, tinggiCover, `${warna.latar}b8`);
 
   gambarLogo(ctx, warna.aksen, 100, 112);
   ctx.fillStyle = warna.teks;
@@ -110,25 +124,30 @@ function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasPro
   ctx.fillStyle = warna.sekunder;
   ctx.fillText("MEDIA PERGERAKAN GMNI", 155, 140);
 
-  ctx.fillStyle = warna.aksen;
-  ctx.fillRect(72, tinggi - 300, 125, 10);
-  ctx.fillStyle = warna.sekunder;
-  ctx.font = "700 24px Arial, sans-serif";
-  ctx.fillText(teksDenganBatas(ctx, props.kategori.toUpperCase(), lebar - 144), 72, tinggi - 245);
-  ctx.fillStyle = warna.teks;
-  const ukuranJudul = props.format === "story" ? 58 : 54;
-  ctx.font = `700 ${ukuranJudul}px Georgia, "Times New Roman", serif`;
-  const semuaBarisJudul = baris(ctx, props.judul, lebar - 144);
-  const batasBarisJudul = props.format === "story" ? 5 : 4;
-  const judul = semuaBarisJudul.slice(0, batasBarisJudul);
-  if (semuaBarisJudul.length > batasBarisJudul) judul[judul.length - 1] = teksDenganBatas(ctx, `${judul[judul.length - 1]} ${semuaBarisJudul[batasBarisJudul]}`, lebar - 144);
-  judul.forEach((teks, index) => ctx.fillText(teks, 72, tinggi - 185 + index * (ukuranJudul * 1.18)));
+  const ringkasan = baris(ctx, props.ringkasan || "Baca selengkapnya di Info Marhaen.", lebar - 144).slice(0, 2);
   ctx.fillStyle = warna.sekunder;
   ctx.font = "400 24px Arial, sans-serif";
-  const ringkasan = baris(ctx, props.ringkasan || "Baca selengkapnya di Info Marhaen.", lebar - 144).slice(0, 2);
-  ringkasan.forEach((teks, index) => ctx.fillText(teks, 72, 220 + index * 34));
+  ringkasan.forEach((teks, index) => ctx.fillText(teks, 72, tinggiCover + 72 + index * 34));
+
+  const ukuranJudul = props.format === "story" ? 58 : 54;
+  const tinggiBarisJudul = ukuranJudul * 1.18;
+  const batasBarisJudul = props.format === "story" ? 5 : 4;
+  const judulBawah = tinggi - 152;
+  const judulAtasMinimum = tinggiCover + 150;
+  ctx.font = `700 ${ukuranJudul}px Georgia, "Times New Roman", serif`;
+  const semuaBarisJudul = baris(ctx, props.judul, lebar - 144);
+  const judul = semuaBarisJudul.slice(0, batasBarisJudul);
+  if (semuaBarisJudul.length > batasBarisJudul) judul[judul.length - 1] = teksDenganBatas(ctx, `${judul[judul.length - 1]} ${semuaBarisJudul[batasBarisJudul]}`, lebar - 144);
+  const judulAtas = Math.max(judulAtasMinimum, judulBawah - (judul.length - 1) * tinggiBarisJudul);
+  ctx.fillStyle = warna.aksen;
+  ctx.fillRect(72, judulAtas - 68, 125, 10);
+  ctx.fillStyle = warna.sekunder;
+  ctx.font = "700 24px Arial, sans-serif";
+  ctx.fillText(teksDenganBatas(ctx, props.kategori.toUpperCase(), lebar - 144), 72, judulAtas - 22);
+  ctx.fillStyle = warna.teks;
+  judul.forEach((teks, index) => ctx.fillText(teks, 72, judulAtas + index * tinggiBarisJudul));
   ctx.font = "700 22px Arial, sans-serif";
-  ctx.fillText(`Oleh ${baris(ctx, props.penulis, lebar - 144)[0]}`, 72, tinggi - 52);
+  ctx.fillText(`Oleh ${teksDenganBatas(ctx, baris(ctx, props.penulis, lebar - 144)[0], 410)}`, 72, tinggi - 52);
   ctx.font = "400 20px Arial, sans-serif";
   const urlPendek = teksDenganBatas(ctx, props.url.replace(/^https?:\/\//, ""), 430);
   ctx.fillText(urlPendek, lebar - 72 - ctx.measureText(urlPendek).width, tinggi - 52);
@@ -139,7 +158,9 @@ export const ArticleShareCardCanvas = forwardRef<ArticleShareCardCanvasHandle, A
   const coverRef = useRef<HTMLImageElement | null>(null);
   const siapRef = useRef(false);
   const onReadyRef = useRef(props.onReady);
+  const onCoverErrorRef = useRef(props.onCoverError);
   onReadyRef.current = props.onReady;
+  onCoverErrorRef.current = props.onCoverError;
   const renderProps = useMemo(() => ({
     judul: props.judul,
     ringkasan: props.ringkasan,
@@ -168,12 +189,13 @@ export const ArticleShareCardCanvas = forwardRef<ArticleShareCardCanvasHandle, A
     };
     // Render immediately without the cover so the preview never appears blank.
     coverRef.current = null;
+    onCoverErrorRef.current?.(false);
     render();
     if (renderProps.gambar) {
       const image = new Image();
       image.crossOrigin = "anonymous";
-      image.onload = () => { coverRef.current = image; render(); };
-      image.onerror = () => { coverRef.current = null; render(); };
+      image.onload = () => { coverRef.current = image; onCoverErrorRef.current?.(false); render(); };
+      image.onerror = () => { coverRef.current = null; onCoverErrorRef.current?.(true); render(); };
       image.src = renderProps.gambar;
       return () => { aktif = false; image.onload = null; image.onerror = null; };
     }

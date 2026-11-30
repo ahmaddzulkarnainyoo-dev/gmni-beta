@@ -132,6 +132,12 @@ export default async function HalamanProfil({
     take: 30,
     select: PILIH_ARTIKEL_PUBLIK,
   });
+  const postingan = await prisma.postinganKader.findMany({
+    where: { penulisId: profil.id, status: "TERBIT" },
+    orderBy: { createdAt: "desc" },
+    take: 6,
+    select: { id: true, isi: true, createdAt: true, _count: { select: { reaksi: true, komentar: true } } },
+  });
 
   // Badge publik (lazily, blueprint 8.4) — hanya untuk profil terbuka.
   await evaluasiBadgeKader(profil.id);
@@ -248,6 +254,29 @@ export default async function HalamanProfil({
 
       <section className="mt-6 grid grid-cols-2 gap-3 border-2 border-hitam-900 bg-white p-4 sm:grid-cols-4" aria-label="Statistik profil">
         {[ ["Artikel terbit", statArtikel], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0], ["Komentar", statKomentar], ["Pengikut", statPengikut] ].map(([label, nilai]) => <div key={label as string}><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</p><p className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">{nilai}</p></div>)}
+      </section>
+
+      <section className="mt-12">
+        <KickerLabel>Suara Kader</KickerLabel>
+        <h2 className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
+          Catatan Pergerakan <span className="text-gmnimerah-600">({postingan.length})</span>
+        </h2>
+        {postingan.length === 0 ? (
+          <p className="mt-4 text-sm italic text-hitam-400">Belum ada catatan singkat dari kader ini.</p>
+        ) : (
+          <div className="mt-5 space-y-3">
+            {postingan.map((post) => (
+              <article key={post.id} className="border-2 border-hitam-900 bg-white p-4">
+                <p className="whitespace-pre-wrap text-sm leading-7 text-hitam-800">{post.isi}</p>
+                <div className="mt-3 flex gap-4 border-t border-hitam-100 pt-2 font-mono text-[10px] uppercase tracking-widest text-hitam-400">
+                  <span>{post._count.reaksi} apresiasi</span>
+                  <span>{post._count.komentar} komentar</span>
+                  <time>{fmtTanggal(post.createdAt)}</time>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="mt-12">

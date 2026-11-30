@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, ensureDbConnection } from "@/lib/prisma";
 import {
   MASA_PEMULIHAN_MENIT,
   kirimEmailPemulihan,
@@ -64,6 +64,16 @@ export async function POST(request: Request) {
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ ok: true, pesan: PESAN_GENERIK });
+  }
+
+  // Pastikan DB terjangkau sebelum query. Jika pooler Supabase bermasalah,
+  // balas 503 agar klien tahu ini masalah server, bukan email tidak terdaftar.
+  const dbSiap = await ensureDbConnection();
+  if (!dbSiap) {
+    return NextResponse.json(
+      { error: "Database tidak terjangkau. Coba lagi dalam beberapa saat." },
+      { status: 503 },
+    );
   }
 
   try {

@@ -25,6 +25,7 @@ export function ArticleShareDialog({ terbuka, judul, ringkasan, kategori, penuli
   const [format, setFormat] = useState<"feed" | "story">("feed");
   const [status, setStatus] = useState("");
   const [canvasSiap, setCanvasSiap] = useState(false);
+  const [gambarGagal, setGambarGagal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mounted, setMounted] = useState(terbuka);
 
@@ -125,10 +126,11 @@ export function ArticleShareDialog({ terbuka, judul, ringkasan, kategori, penuli
           <button ref={tombolTutupRef} type="button" onClick={onTutup} className="border border-hitam-300 px-2 py-1 font-mono text-xs font-bold transition-colors hover:border-gmnimerah-500 hover:text-gmnimerah-600 active:translate-y-px" aria-label="Tutup bagikan artikel">×</button>
         </div>
         <p className="mt-2 text-sm text-hitam-600">Bagikan card beridentitas Info Marhaen atau kirim link artikelnya.</p>
-        <div className="relative mt-5 flex justify-center bg-kertas-200 p-3">
-          <ArticleShareCardCanvas ref={canvasRef} judul={judul} ringkasan={ringkasan} kategori={kategori} penulis={penulis} url={url} gambar={gambar} tema={tema} format={format} onReady={setCanvasSiap} />
+        <div className="relative mt-5 flex justify-center bg-kertas-200 p-3 animate-[share-preview-in_180ms_ease-out] motion-reduce:animate-none">
+          <ArticleShareCardCanvas key={`${tema}-${format}`} ref={canvasRef} judul={judul} ringkasan={ringkasan} kategori={kategori} penulis={penulis} url={url} gambar={gambar} tema={tema} format={format} onReady={setCanvasSiap} onCoverError={setGambarGagal} />
           <span className={`pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 bg-hitam-900/80 px-2 py-1 font-mono text-[10px] text-white transition-opacity duration-150 motion-reduce:transition-none ${canvasSiap ? "opacity-0" : "opacity-100"}`} role="status">Menyiapkan card…</span>
         </div>
+        {gambarGagal && <p className="mt-2 border-l-2 border-gmnimerah-500 px-2 font-mono text-[10px] text-hitam-500" role="status">Gambar cover tidak dapat dimuat; card tetap dibuat dengan latar tema.</p>}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <label className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">Tema<select value={tema} onChange={(event) => setTema(event.target.value as typeof tema)} className="mt-1 block w-full border border-hitam-300 bg-white p-2 text-sm normal-case tracking-normal text-hitam-900 transition-colors focus:border-gmnimerah-500" disabled={busy}><option value="kertas">Kertas</option><option value="merah">Merah GMNI</option><option value="gelap">Gelap</option></select></label>
           <label className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">Format<select value={format} onChange={(event) => setFormat(event.target.value as typeof format)} className="mt-1 block w-full border border-hitam-300 bg-white p-2 text-sm normal-case tracking-normal text-hitam-900 transition-colors focus:border-gmnimerah-500" disabled={busy}><option value="feed">Feed 4:5</option><option value="story">Story 9:16</option></select></label>

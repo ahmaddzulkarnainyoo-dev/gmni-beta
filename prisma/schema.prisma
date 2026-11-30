@@ -246,6 +246,9 @@ model User {
   bookmark                  Bookmark[]
   aiApiKey                  AiApiKey?
   radarLaporan              RadarLaporan[]
+  postinganKader            PostinganKader[]       @relation("PostinganKaderPenulis")
+  reaksiPostingan           ReaksiPostingan[]
+  komentarPostingan         KomentarPostingan[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -971,6 +974,53 @@ model Apresiasi {
 
   @@unique([artikelId, userId])
   @@index([artikelId])
+}
+
+// ============================================================
+// SUARA KADER — posting ringan di luar alur redaksi artikel.
+// ============================================================
+
+model PostinganKader {
+  id          String   @id @default(cuid())
+  penulisId   String
+  penulis     User     @relation("PostinganKaderPenulis", fields: [penulisId], references: [id], onDelete: Cascade)
+  isi         String   @db.Text
+  gambarUrl   String?
+  status      String   @default("TERBIT")
+  reaksi      ReaksiPostingan[]
+  komentar    KomentarPostingan[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([penulisId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ReaksiPostingan {
+  id          String         @id @default(cuid())
+  postinganId String
+  postingan   PostinganKader @relation(fields: [postinganId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenis       String         @default("APRESIASI")
+  createdAt   DateTime       @default(now())
+
+  @@unique([postinganId, userId])
+  @@index([postinganId])
+}
+
+model KomentarPostingan {
+  id          String         @id @default(cuid())
+  postinganId String
+  postingan   PostinganKader @relation(fields: [postinganId], references: [id], onDelete: Cascade)
+  penulisId   String
+  penulis     User           @relation(fields: [penulisId], references: [id], onDelete: Cascade)
+  isi         String         @db.Text
+  status      StatusKomentar @default(TAMPIL)
+  createdAt   DateTime       @default(now())
+
+  @@index([postinganId, createdAt])
+  @@index([penulisId])
 }
 
 /// API key AI kader; ciphertext AES-GCM only, never returned to clients.

@@ -1,7 +1,7 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma, ensureDbConnection } from "@/lib/prisma";
 import {
   normalisasiKodePemulihan,
   verifikasiTotp,
@@ -82,6 +82,17 @@ export const authOptions: NextAuthOptions = {
         // tersamar sebagai "kredensial salah": lempar kode AUTH_SERVER
         // (log server berisi penyebab asli), client menampilkan pesan
         // khusus. Kredensial salah tetap return null (CredentialsSignin).
+        // Pastikan DB terjangkau sebelum query kredensial. Jika pooler
+        // Supabase bermasalah, lempar AUTH_SERVER segera tanpa menunggu
+        // timeout per-query (30+ detik) agar respons ke client cepat.
+        const dbSiap = await ensureDbConnection();
+        if (!dbSiap) {
+          console.error(
+            `[auth] Database tidak terjangkau untuk ${identitas} — pooler Supabase down.`,
+          );
+          throw new Error("AUTH_SERVER");
+        }
+
         let user;
         try {
           user = await prisma.user.findUnique({
