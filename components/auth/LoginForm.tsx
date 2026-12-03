@@ -21,6 +21,7 @@ export function LoginForm() {
 
   const [identitas, setIdentitas] = useState("");
   const [sandi, setSandi] = useState("");
+  const [tampilkanSandi, setTampilkanSandi] = useState(false);
   const [otp, setOtp] = useState("");
   const [langkahOtp, setLangkahOtp] = useState(false);
   const [memuat, setMemuat] = useState(false);
@@ -64,12 +65,25 @@ export function LoginForm() {
         setMemuat(false);
         return;
       }
+      if (hasil.error === "LOGIN_IDENTIFIER_NOT_FOUND") {
+        setEror("NIM, email, atau username admin tidak ditemukan. Periksa kembali penulisannya.");
+        setMemuat(false);
+        return;
+      }
+      if (hasil.error === "LOGIN_PASSWORD_INVALID") {
+        setEror("Sandi yang kamu masukkan salah. Periksa kembali sandi.");
+        setMemuat(false);
+        return;
+      }
+      if (hasil.error === "LOGIN_ACCOUNT_INACTIVE") {
+        setEror("Sandi benar, tetapi akun belum aktif atau sedang ditangguhkan. Hubungi admin.");
+        setMemuat(false);
+        return;
+      }
       // Kembali ke langkah awal bila kredensial dasar yang salah.
       setLangkahOtp(false);
       setOtp("");
-      setEror(
-        "NIM, email, username admin, atau sandi salah. Pastikan akun berstatus aktif.",
-      );
+      setEror("Login gagal karena terjadi kesalahan. Coba lagi beberapa saat.");
       setMemuat(false);
       return;
     }
@@ -127,19 +141,32 @@ export function LoginForm() {
         />
       </label>
 
-      <label className="block">
+      <label className="block" htmlFor="login-password">
         <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
           Sandi
         </span>
+      </label>
+      <div className="relative">
         <input
-          type="password"
+          id="login-password"
+          type={tampilkanSandi ? "text" : "password"}
           required
+          autoComplete="current-password"
           value={sandi}
           onChange={(e) => setSandi(e.target.value)}
-          className="w-full border-2 border-hitam-900 bg-white px-3 py-2 font-sans text-sm text-hitam-900 outline-none transition-colors focus:border-gmnimerah-500"
+          className="w-full border-2 border-hitam-900 bg-white px-3 py-2 pr-24 font-sans text-sm text-hitam-900 outline-none transition-colors focus:border-gmnimerah-500"
           placeholder="••••••••"
         />
-      </label>
+        <button
+          type="button"
+          aria-pressed={tampilkanSandi}
+          aria-label={tampilkanSandi ? "Sembunyikan sandi" : "Tampilkan sandi"}
+          onClick={() => setTampilkanSandi((terlihat) => !terlihat)}
+          className="absolute inset-y-0 right-0 inline-flex min-w-20 items-center justify-center px-3 text-xs font-semibold text-hitam-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-500"
+        >
+          {tampilkanSandi ? "Sembunyikan" : "Tampilkan"}
+        </button>
+      </div>
 
       <button
         type="submit"

@@ -19,9 +19,9 @@ import {
  * 2FA TOTP (Sub-Fase 4.2, kebijakan opsional): bila `is2FAEnabled` true,
  * `authorize` melempar Error("OTP_REQUIRED") saat kode belum disertakan,
  * Error("OTP_INVALID") saat kode salah, dan Error("OTP_TERKUNCI") saat
- * akun dikunci sementara akibat 5x gagal beruntun (15 menit). Melempar
- * Error (bukan return null) agar pesan spesifik sampai ke client —
- * klien NextAuth memakai `error.message` sebagai kode error redirect.
+ * akun dikunci sementara akibat 5x gagal beruntun (15 menit). Kesalahan
+ * identitas, sandi, dan status akun juga diberi kode terpisah untuk UI login.
+ * Melempar Error (bukan return null) agar kode spesifik sampai ke client.
  */
 
 // Batas brute-force OTP: 5x gagal → kunci 15 menit.
@@ -147,13 +147,11 @@ export const authOptions: NextAuthOptions = {
           );
           throw new Error("AUTH_SERVER");
         }
-        if (!user || user.statusAkun !== "AKTIF") {
+        if (!user) {
           console.warn(
-            `[auth] kredensial ditolak (${identitas}): ${
-              !user ? "akun tidak ditemukan" : `status ${user.statusAkun}`
-            }`,
+            `[auth] kredensial ditolak (${identitas}): akun tidak ditemukan`,
           );
-          return null;
+          throw new Error("LOGIN_IDENTIFIER_NOT_FOUND");
         }
 
         let cocok: boolean;
@@ -166,7 +164,13 @@ export const authOptions: NextAuthOptions = {
           );
           throw new Error("AUTH_SERVER");
         }
-        if (!cocok) return null;
+        if (!cocok) throw new Error("LOGIN_PASSWORD_INVALID");
+        if (user.statusAkun !== "AKTIF") {
+          console.warn(
+            `[auth] kredensial ditolak (${identitas}): status ${user.statusAkun}`,
+          );
+          throw new Error("LOGIN_ACCOUNT_INACTIVE");
+        }
 
         // Gate 2FA: hanya untuk akun yang mengaktifkannya (opsional).
         if (user.is2FAEnabled && user.totpSecret) {
