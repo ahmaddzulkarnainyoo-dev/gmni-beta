@@ -126,6 +126,32 @@ export default async function DasborPage() {
         ))}
       </div>
 
+      <section
+        aria-labelledby="analisis-isu-title"
+        className="mt-8 flex flex-col gap-5 border-2 border-hitam-900 bg-white p-5 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div>
+          <KickerLabel>Ruang kajian kader</KickerLabel>
+          <h2
+            id="analisis-isu-title"
+            className="mt-2 font-serif text-xl font-bold text-hitam-900"
+          >
+            Analisis isu dan pola narasi
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-hitam-600">
+            Bandingkan hingga lima sumber berita untuk menyusun bahan kajian.
+            Hasilnya berupa indikasi pola yang tetap perlu diverifikasi; analisis
+            menggunakan API key AI milikmu sendiri.
+          </p>
+        </div>
+        <Link
+          href="/dasbor/radar"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
+        >
+          Buka Radar Narasi -&gt;
+        </Link>
+      </section>
+
       <section className="mt-8 border-2 border-hitam-900 bg-white">
         <div className="flex items-center justify-between border-b-2 border-hitam-900 px-4 py-3">
           <h2 className="font-serif text-lg font-bold text-hitam-900">Lima Besar Pekan Ini</h2>

@@ -3,42 +3,135 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 type Heading = { id: string; teks: string; level: 2 | 3 };
-type Ukuran = "normal" | "besar";
+type Ukuran = "kecil" | "normal" | "besar";
 type Font = "serif" | "sans";
+type JarakBaris = "normal" | "longgar";
+type StatusBaca = "idle" | "speaking" | "paused";
+
+type PreferensiBaca = {
+  ukuran: Ukuran;
+  font: Font;
+  jarakBaris: JarakBaris;
+  gelap: boolean;
+  kecepatan: number;
+};
+
+const KUNCI_PREFERENSI = "gmni-preferensi-baca-v1";
+const PREFERENSI_AWAL: PreferensiBaca = {
+  ukuran: "normal",
+  font: "serif",
+  jarakBaris: "normal",
+  gelap: false,
+  kecepatan: 1,
+};
 
 function slugHeading(teks: string, indeks: number): string {
   const slug = teks.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
   return `bagian-${slug || indeks + 1}`;
 }
 
+function pecahTeks(teks: string, batasKarakter = 1800): string[] {
+  const kata = teks.match(/\S+/g) ?? [];
+  const bagian: string[] = [];
+  let saatIni = "";
+
+  for (const item of kata) {
+    if (saatIni && saatIni.length + item.length + 1 > batasKarakter) {
+      bagian.push(saatIni);
+      saatIni = item;
+    } else {
+      saatIni = saatIni ? `${saatIni} ${item}` : item;
+    }
+  }
+
+  if (saatIni) bagian.push(saatIni);
+  return bagian;
+}
+
+function bacaPreferensi(value: string | null): PreferensiBaca {
+  if (!value) return PREFERENSI_AWAL;
+
+  try {
+    const data = JSON.parse(value) as Partial<PreferensiBaca>;
+    return {
+      ukuran: data.ukuran === "kecil" || data.ukuran === "besar" ? data.ukuran : "normal",
+      font: data.font === "sans" ? "sans" : "serif",
+      jarakBaris: data.jarakBaris === "longgar" ? "longgar" : "normal",
+      gelap: data.gelap === true,
+      kecepatan:
+        typeof data.kecepatan === "number" && [0.8, 1, 1.2, 1.4].includes(data.kecepatan)
+          ? data.kecepatan
+          : 1,
+    };
+  } catch {
+    return PREFERENSI_AWAL;
+  }
+}
+
 export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
   const artikelRef = useRef<HTMLElement>(null);
+  const bagianUcapanRef = useRef<string[]>([]);
+  const indeksUcapanRef = useRef(0);
+  const sesiUcapanRef = useRef(0);
   const [progres, setProgres] = useState(0);
   const [heading, setHeading] = useState<Heading[]>([]);
-  const [ukuran, setUkuran] = useState<Ukuran>("normal");
-  const [font, setFont] = useState<Font>("serif");
-  const [gelap, setGelap] = useState(false);
-  const [berbicara, setBerbicara] = useState(false);
-  const [ttsTersedia, setTtsTersedia] = useState(false);
+  const [preferensi, setPreferensi] = useState(PREFERENSI_AWAL);
+  const [preferensiSiap, setPreferensiSiap] = useState(false);
+  const [suaraTersedia, setSuaraTersedia] = useState(false);
+  const [suara, setSuara] = useState<SpeechSynthesisVoice[]>([]);
+  const [suaraTerpilih, setSuaraTerpilih] = useState("");
+  const [statusBaca, setStatusBaca] = useState<StatusBaca>("idle");
+  const [pesanBaca, setPesanBaca] = useState("");
+
+  useEffect(() => {
+    try {
+      // Read after hydration so server and first-client markup use the same defaults.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPreferensi(bacaPreferensi(window.localStorage.getItem(KUNCI_PREFERENSI)));
+    } catch (error) {
+      console.warn("Preferensi baca tidak dapat dimuat dari penyimpanan lokal.", error);
+    }
+    setPreferensiSiap(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preferensiSiap) return;
+    try {
+      window.localStorage.setItem(KUNCI_PREFERENSI, JSON.stringify(preferensi));
+    } catch (error) {
+      console.warn("Preferensi baca tidak dapat disimpan di penyimpanan lokal.", error);
+    }
+  }, [preferensi, preferensiSiap]);
 
   useEffect(() => {
     const elemen = artikelRef.current;
     if (!elemen) return;
+
     const ids = new Set<string>();
     const hasil: Heading[] = [];
-    elemen.querySelectorAll<HTMLElement>("h2, h3").forEach((node, indeks) => {
+    elemen.querySelectorAll<HTMLElement>("h2, h3, p").forEach((node, indeks) => {
       const teks = node.textContent?.trim() ?? "";
+      const paragrafJudul =
+        node.tagName === "P" &&
+        (Boolean(node.querySelector("strong:only-child, b:only-child")) ||
+          (teks.length <= 90 && !/[.!;:]$/.test(teks)));
+      if (!node.matches("h2, h3") && !paragrafJudul) return;
+      const target = node.matches("strong, b") ? node.parentElement : node;
+      if (!target) return;
       if (!teks) return;
       const dasar = slugHeading(teks, indeks);
       let id = dasar;
       let nomor = 2;
       while (ids.has(id)) id = `${dasar}-${nomor++}`;
       ids.add(id);
-      node.id = id;
-      hasil.push({ id, teks, level: node.tagName === "H3" ? 3 : 2 });
+      target.id = id;
+      hasil.push({
+        id,
+        teks,
+        level: target.tagName === "H3" ? 3 : 2,
+      });
     });
     setHeading(hasil);
-    setTtsTersedia("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
   }, []);
 
   useEffect(() => {
@@ -53,59 +146,292 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
       }
       frame = 0;
     };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(hitung); };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(hitung);
+    };
     hitung();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); if (frame) cancelAnimationFrame(frame); };
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
-  const kelas = useMemo(() => [
-    "reader-shell",
-    `reader-size-${ukuran}`,
-    `reader-font-${font}`,
-    gelap ? "reader-dark" : "",
-  ].filter(Boolean).join(" "), [font, gelap, ukuran]);
+  useEffect(() => {
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
 
-  function toggleTts() {
-    if (!ttsTersedia) return;
-    if (berbicara) {
-      window.speechSynthesis.cancel();
-      setBerbicara(false);
-      return;
-    }
-    const teks = artikelRef.current?.querySelector(".konten-artikel")?.textContent?.trim();
-    if (!teks) return;
-    const ucapan = new SpeechSynthesisUtterance(teks);
-    ucapan.lang = "id-ID";
-    ucapan.onend = () => setBerbicara(false);
-    ucapan.onerror = () => setBerbicara(false);
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(ucapan);
-    setBerbicara(true);
+    const sintesis = window.speechSynthesis;
+    const perbaruiSuara = () => {
+      const daftar = sintesis.getVoices();
+      setSuara(daftar);
+      setSuaraTersedia(true);
+      setSuaraTerpilih((pilihan) => {
+        if (pilihan && daftar.some((item) => item.voiceURI === pilihan)) return pilihan;
+        return daftar.find((item) => item.lang.toLowerCase().startsWith("id"))?.voiceURI ?? "";
+      });
+    };
+
+    perbaruiSuara();
+    sintesis.addEventListener("voiceschanged", perbaruiSuara);
+    return () => {
+      sintesis.removeEventListener("voiceschanged", perbaruiSuara);
+      sesiUcapanRef.current += 1;
+      sintesis.cancel();
+    };
+  }, []);
+
+  const kelas = useMemo(
+    () =>
+      [
+        "reader-shell",
+        `reader-size-${preferensi.ukuran}`,
+        `reader-font-${preferensi.font}`,
+        `reader-leading-${preferensi.jarakBaris}`,
+        preferensi.gelap ? "reader-dark" : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    [preferensi],
+  );
+
+  function ubahPreferensi<K extends keyof PreferensiBaca>(kunci: K, nilai: PreferensiBaca[K]) {
+    setPreferensi((saatIni) => ({ ...saatIni, [kunci]: nilai }));
   }
 
-  return <div className={kelas}>
-    <div className="reader-progress" aria-hidden="true"><span style={{ width: `${progres}%` }} /></div>
-    <div className="reader-toolbar" aria-label="Pengaturan baca">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="reader-toolbar-label">Atur baca</span>
-        <div className="reader-control-group" aria-label="Ukuran teks">
-          <button type="button" onClick={() => setUkuran("normal")} aria-pressed={ukuran === "normal"}>A</button>
-          <button type="button" onClick={() => setUkuran("besar")} aria-pressed={ukuran === "besar"}>A<sup>+</sup></button>
-        </div>
-        <div className="reader-control-group" aria-label="Jenis huruf">
-          <button type="button" onClick={() => setFont("serif")} aria-pressed={font === "serif"} className="font-serif">Serif</button>
-          <button type="button" onClick={() => setFont("sans")} aria-pressed={font === "sans"}>Sans</button>
-        </div>
-        <button type="button" className="reader-control-button" onClick={() => setGelap((nilai) => !nilai)} aria-pressed={gelap}>{gelap ? "Tema kertas" : "Tema gelap"}</button>
-        {ttsTersedia && <button type="button" className="reader-control-button" onClick={toggleTts} aria-pressed={berbicara}>{berbicara ? "Berhenti" : "Baca keras"}</button>}
+  function berhentiBaca() {
+    sesiUcapanRef.current += 1;
+    window.speechSynthesis.cancel();
+    bagianUcapanRef.current = [];
+    indeksUcapanRef.current = 0;
+    setStatusBaca("idle");
+    setPesanBaca("");
+  }
+
+  function mulaiBagianUcapan(sesi: number) {
+    if (sesi !== sesiUcapanRef.current) return;
+    const teks = bagianUcapanRef.current[indeksUcapanRef.current];
+    if (!teks) {
+      setStatusBaca("idle");
+      setPesanBaca("Selesai membaca artikel.");
+      return;
+    }
+
+    const ucapan = new SpeechSynthesisUtterance(teks);
+    ucapan.lang = "id-ID";
+    ucapan.rate = preferensi.kecepatan;
+    const pilihan =
+      suara.find((item) => item.voiceURI === suaraTerpilih) ??
+      suara.find((item) => item.lang.toLowerCase().startsWith("id"));
+    if (pilihan) ucapan.voice = pilihan;
+
+    ucapan.onend = () => {
+      if (sesi !== sesiUcapanRef.current) return;
+      indeksUcapanRef.current += 1;
+      mulaiBagianUcapan(sesi);
+    };
+    ucapan.onerror = (event) => {
+      if (sesi !== sesiUcapanRef.current) return;
+      setStatusBaca("idle");
+      setPesanBaca(
+        event.error === "not-allowed"
+          ? "Browser memblokir suara. Coba mulai baca keras sekali lagi."
+          : "Baca keras terhenti karena suara gagal diputar.",
+      );
+    };
+
+    try {
+      window.speechSynthesis.speak(ucapan);
+      setStatusBaca("speaking");
+      setPesanBaca("Sedang membacakan artikel.");
+    } catch (error) {
+      console.error("Baca keras gagal dimulai.", error);
+      setStatusBaca("idle");
+      setPesanBaca("Baca keras tidak dapat dimulai di perangkat ini.");
+    }
+  }
+
+  function mulaiBaca() {
+    const teks = artikelRef.current?.querySelector<HTMLElement>(".konten-artikel")?.innerText.trim();
+    if (!teks) {
+      setPesanBaca("Artikel ini belum memiliki teks untuk dibacakan.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    bagianUcapanRef.current = pecahTeks(teks);
+    indeksUcapanRef.current = 0;
+    const sesi = ++sesiUcapanRef.current;
+    setPesanBaca("");
+    mulaiBagianUcapan(sesi);
+  }
+
+  function toggleJedaBaca() {
+    if (statusBaca === "paused") {
+      window.speechSynthesis.resume();
+      setStatusBaca("speaking");
+      setPesanBaca("Melanjutkan bacaan.");
+      return;
+    }
+    window.speechSynthesis.pause();
+    setStatusBaca("paused");
+    setPesanBaca("Bacaan dijeda.");
+  }
+
+  return (
+    <div className={kelas}>
+      <div className="reader-progress" aria-hidden="true">
+        <span style={{ width: `${progres}%` }} />
       </div>
+
+      <section className="reader-toolbar" aria-label="Pengaturan membaca">
+        <div className="reader-settings-row">
+          <span className="reader-toolbar-label">Atur baca</span>
+          <div className="reader-control-group" role="group" aria-label="Ukuran teks">
+            {(["kecil", "normal", "besar"] as const).map((ukuran) => (
+              <button
+                key={ukuran}
+                type="button"
+                onClick={() => ubahPreferensi("ukuran", ukuran)}
+                aria-label={`Ukuran teks ${ukuran}`}
+                aria-pressed={preferensi.ukuran === ukuran}
+              >
+                {ukuran === "kecil" ? "A−" : ukuran === "besar" ? "A+" : "A"}
+              </button>
+            ))}
+          </div>
+          <div className="reader-control-group" role="group" aria-label="Jenis huruf">
+            <button
+              type="button"
+              onClick={() => ubahPreferensi("font", "serif")}
+              aria-pressed={preferensi.font === "serif"}
+              className="font-serif"
+            >
+              Serif
+            </button>
+            <button
+              type="button"
+              onClick={() => ubahPreferensi("font", "sans")}
+              aria-pressed={preferensi.font === "sans"}
+            >
+              Sans
+            </button>
+          </div>
+          <label className="reader-select-label">
+            Jarak baris
+            <select
+              value={preferensi.jarakBaris}
+              onChange={(event) => ubahPreferensi("jarakBaris", event.target.value as JarakBaris)}
+              aria-label="Jarak antarbaris"
+            >
+              <option value="normal">Normal</option>
+              <option value="longgar">Lebih lega</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className="reader-control-button"
+            onClick={() => ubahPreferensi("gelap", !preferensi.gelap)}
+            aria-pressed={preferensi.gelap}
+          >
+            {preferensi.gelap ? "Tema kertas" : "Tema gelap"}
+          </button>
+          <button
+            type="button"
+            className="reader-control-button"
+            onClick={() => setPreferensi(PREFERENSI_AWAL)}
+            aria-label="Kembalikan pengaturan baca ke awal"
+          >
+            Atur awal
+          </button>
+        </div>
+
+        <div className="reader-audio-row">
+          <span className="reader-toolbar-label">Dengarkan</span>
+          {!suaraTersedia ? (
+            <span className="reader-audio-note">Baca keras tidak didukung browser ini.</span>
+          ) : statusBaca === "idle" ? (
+            <button type="button" className="reader-control-button" onClick={mulaiBaca}>
+              Baca keras
+            </button>
+          ) : (
+            <>
+              <button type="button" className="reader-control-button" onClick={toggleJedaBaca}>
+                {statusBaca === "paused" ? "Lanjutkan" : "Jeda"}
+              </button>
+              <button type="button" className="reader-control-button" onClick={berhentiBaca}>
+                Berhenti
+              </button>
+            </>
+          )}
+          {suaraTersedia && (
+            <details className="reader-audio-options">
+              <summary>Opsi suara</summary>
+              <div className="reader-audio-options-panel">
+                <label>
+                  Kecepatan
+                  <select
+                    value={preferensi.kecepatan}
+                    onChange={(event) => ubahPreferensi("kecepatan", Number(event.target.value))}
+                    aria-label="Kecepatan baca keras"
+                  >
+                    <option value={0.8}>Lambat</option>
+                    <option value={1}>Normal</option>
+                    <option value={1.2}>Lebih cepat</option>
+                    <option value={1.4}>Cepat</option>
+                  </select>
+                </label>
+                {suara.length > 0 && (
+                  <label>
+                    Suara
+                    <select
+                      value={suaraTerpilih}
+                      onChange={(event) => setSuaraTerpilih(event.target.value)}
+                      aria-label="Suara baca keras"
+                    >
+                      <option value="">Otomatis (Bahasa Indonesia)</option>
+                      {suara.map((item) => (
+                        <option key={item.voiceURI} value={item.voiceURI}>
+                          {item.name} ({item.lang})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </details>
+          )}
+          {suaraTersedia && !suara.some((item) => item.lang.toLowerCase().startsWith("id")) && (
+            <span className="reader-audio-note">Suara Indonesia tidak tersedia; coba pilihan otomatis.</span>
+          )}
+          <span className="reader-audio-status" role="status" aria-live="polite" aria-atomic="true">
+            {pesanBaca}
+          </span>
+        </div>
+      </section>
+
+      {heading.length > 0 && (
+        <details className="reader-toc">
+          <summary>
+            <span>Daftar isi</span>
+            <span className="reader-toc-count">{heading.length} bagian</span>
+          </summary>
+          <nav aria-label="Daftar isi artikel">
+            <ol>
+              {heading.map((item) => (
+                <li key={item.id} className={item.level === 3 ? "reader-toc-child" : ""}>
+                  <a href={`#${item.id}`}>{item.teks}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+      )}
+
+      <section ref={artikelRef} className="reader-content" aria-label="Isi artikel">
+        {children}
+      </section>
     </div>
-    {heading.length > 0 && <nav className="reader-toc" aria-label="Daftar isi artikel">
-      <p className="reader-toc-title">Daftar isi</p>
-      <ol>{heading.map((item) => <li key={item.id} className={item.level === 3 ? "reader-toc-child" : ""}><a href={`#${item.id}`}>{item.teks}</a></li>)}</ol>
-    </nav>}
-    <section ref={artikelRef} className="reader-content">{children}</section>
-  </div>;
+  );
 }
