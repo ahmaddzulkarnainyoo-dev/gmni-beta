@@ -2,6 +2,7 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma, ensureDbConnection } from "@/lib/prisma";
+import { bolehMasukAdmin } from "@/lib/nav";
 import {
   normalisasiKodePemulihan,
   verifikasiTotp,
@@ -129,6 +130,15 @@ export const authOptions: NextAuthOptions = {
                 select: AUTH_USER_SELECT,
               });
             }
+          }
+          if (!user && !bentukEmail) {
+            // Akun admin seed tidak memiliki NIM; izinkan username admin
+            // sebagai identitas tanpa mengubah metode login akun kader.
+            const admin = await prisma.user.findUnique({
+              where: { username: identitas },
+              select: AUTH_USER_SELECT,
+            });
+            if (admin && bolehMasukAdmin(admin.role.nama)) user = admin;
           }
         } catch (e) {
           console.error(

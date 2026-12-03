@@ -622,11 +622,11 @@ model RadarChatSesi {
 
 ### 13.4 Pemetaan Rute & Hak Akses
 
-Halaman berada di `app/(dasbor)/dasbor/radar/`, sedangkan Route Handler berada di `app/api/radar/`. Semua request memeriksa `getActiveSessionUser()` dan permission `radar.gunakan` dari RBAC terkini. Akses laporan dibatasi pada pemiliknya.
+Halaman berada di `app/(dasbor)/dasbor/radar/`, sedangkan Route Handler berada di `app/api/radar/`. Semua halaman dan API memeriksa `getActiveSessionUser()`; semua akun aktif yang sudah login dapat menggunakan Radar tanpa bergantung pada role atau permission RBAC. Akses laporan dan API key tetap dibatasi pada pemiliknya.
 
 | Route | Method | Akses | Fungsi |
 |-------|--------|-------|--------|
-| `/dasbor/radar` | GET | Kader aktif + `radar.gunakan` | Halaman utama: daftar laporan + form buat analisis baru + pengaturan API key |
+| `/dasbor/radar` | GET | Kader aktif | Halaman utama: daftar laporan + form buat analisis baru + pengaturan API key |
 | `/dasbor/radar/analisis/[id]` | GET | Kader aktif + pemilik laporan | Detail hasil analisis dengan toggle tampilan |
 | `/api/radar` | GET | Kader aktif | Daftar laporan milik user yang login |
 | `/api/radar` | POST | Kader aktif | Buat analisis baru |
@@ -822,6 +822,10 @@ Ketentuan bagian ini menggantikan butir terdahulu yang bertentangan:
 - Parser HTML: `cheerio`. Scraper membatasi ukuran respons/teks, memvalidasi redirect dan DNS/IP, serta menyimpan ringkasan/metadata, bukan isi artikel penuh.
 - Chat follow-up termasuk MVP. Maksimal 40 pesan per laporan dan 12 pesan riwayat dikirim sebagai konteks. Hasil scraping/riwayat diperlakukan sebagai data tak tepercaya untuk mitigasi prompt injection.
 - API key dienkripsi AES-256-GCM dengan secret server `RADAR_ENCRYPTION_KEY` (base64 32 byte). Dukungan provider MVP: OpenAI, Groq, OpenRouter, dan Google AI Studio.
+
+### 13.13 Perubahan Keputusan Akses (2026-12-03)
+
+Keputusan pemilik proyek menggantikan pembatasan permission pada §13.12: semua akun aktif yang sudah login dapat membuka dan menggunakan Radar Narasi, apa pun role-nya. Tamu yang belum login tetap tidak dapat mengakses. Laporan dan API key tetap bersifat pribadi per akun, dan analisis memerlukan API key AI milik pengguna (BYOK).
 
 ## 14. LAMPIRAN
 

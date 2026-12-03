@@ -54,7 +54,6 @@ export default async function DasborLayout({
     0,
   );
   const menu: ItemMenuDasbor[] = MENU_DASBOR
-    .filter((m) => m.href !== "/dasbor/radar" || user.permissions.includes("radar.gunakan"))
     .map((m) =>
     m.href === "/dasbor/notifikasi" ? { ...m, lencana: belumDibaca } : m,
   );

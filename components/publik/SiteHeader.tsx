@@ -13,6 +13,7 @@ import { NavDesktop } from "@/components/publik/NavDesktop";
 import { PencarianCepat } from "@/components/publik/PencarianCepat";
 import { TickerBerita } from "@/components/publik/TickerBerita";
 import { SlotIklanHeader } from "@/components/publik/SlotIklanHeader";
+import { TautanDasbor } from "@/components/publik/TautanDasbor";
 import { TombolKeluar } from "@/components/ui/TombolKeluar";
 import { bolehMasukAdmin } from "@/lib/nav";
 import { prisma } from "@/lib/prisma";
@@ -61,19 +62,17 @@ export async function SiteHeader() {
               <>
                 {/* Satu pintu adaptif: admin/editor → /admin, kader → /dasbor. */}
                 {bolehMasukAdmin(user.roleNama) ? (
-                  <Link
+                  <TautanDasbor
                     href="/admin"
-                    className="inline-flex min-h-7 items-center rounded-sm border border-white/30 px-2.5 py-1 text-[10px] font-semibold text-kertas-200 transition-colors hover:border-white hover:text-white"
-                  >
-                    Dasbor Admin
-                  </Link>
+                    label="Dasbor Admin"
+                    className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-white/30 px-2.5 py-1 text-[10px] font-semibold text-kertas-200 transition-colors hover:border-white hover:text-white"
+                  />
                 ) : (
-                  <Link
+                  <TautanDasbor
                     href="/dasbor"
-                    className="inline-flex min-h-6 items-center px-1 text-kertas-200 transition-colors hover:text-white hover:underline underline-offset-4"
-                  >
-                    Dasbor
-                  </Link>
+                    label="Dasbor"
+                    className="inline-flex min-h-6 items-center gap-1 px-1 text-kertas-200 transition-colors hover:text-white hover:underline underline-offset-4"
+                  />
                 )}
                 <TombolKeluar variant="link-terang" />
               </>

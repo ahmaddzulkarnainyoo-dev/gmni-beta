@@ -24,6 +24,7 @@ export function LoginForm() {
   const [otp, setOtp] = useState("");
   const [langkahOtp, setLangkahOtp] = useState(false);
   const [memuat, setMemuat] = useState(false);
+  const [mengalihkan, setMengalihkan] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
 
   async function kirim(e: React.FormEvent<HTMLFormElement>) {
@@ -66,11 +67,15 @@ export function LoginForm() {
       // Kembali ke langkah awal bila kredensial dasar yang salah.
       setLangkahOtp(false);
       setOtp("");
-      setEror("NIM atau sandi salah. Pastikan akun berstatus aktif.");
+      setEror(
+        "NIM, email, username admin, atau sandi salah. Pastikan akun berstatus aktif.",
+      );
       setMemuat(false);
       return;
     }
-    router.push(await tujuanAdmin(tujuan));
+    const tujuanAkhir = await tujuanAdmin(tujuan);
+    setMengalihkan(true);
+    router.push(tujuanAkhir);
     router.refresh();
   }
 
@@ -93,8 +98,8 @@ export function LoginForm() {
           Masuk Kader
         </h1>
         <p className="mt-1 text-sm text-hitam-500">
-          Gunakan NIM kader dan sandi yang terdaftar. Akun lama dapat memakai
-          email; email juga menjadi kanal pemulihan sandi.
+          Gunakan NIM, email akun lama, atau username admin beserta sandi yang
+          terdaftar.
         </p>
       </div>
 
@@ -109,7 +114,7 @@ export function LoginForm() {
 
       <label className="block">
         <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
-          NIM
+          NIM / Email / Username Admin
         </span>
         <input
           type="text"
@@ -118,7 +123,7 @@ export function LoginForm() {
           value={identitas}
           onChange={(e) => setIdentitas(e.target.value)}
           className="w-full border-2 border-hitam-900 bg-white px-3 py-2 font-sans text-sm uppercase text-hitam-900 outline-none transition-colors focus:border-gmnimerah-500"
-          placeholder="mis. 20211012345 (akun lama: email)"
+          placeholder="NIM, email, atau username admin"
         />
       </label>
 
@@ -144,7 +149,9 @@ export function LoginForm() {
       >
         {memuat && <Spinner />}
         {memuat
-          ? "Memeriksa..."
+          ? mengalihkan
+            ? "Membuka dasbor..."
+            : "Memeriksa..."
           : langkahOtp
             ? "Verifikasi Kode"
             : "Masuk"}
