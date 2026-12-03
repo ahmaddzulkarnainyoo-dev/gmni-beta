@@ -250,6 +250,8 @@ Untuk operasi reaction, gunakan unique constraint per pengguna dan konten agar k
 
 Diskusi Suara Kader mendukung balasan satu tingkat pada komentar. Balasan selalu terkait pada komentar utama, ditampilkan berkelompok, dan tidak dapat dibuat untuk komentar tersembunyi atau komentar dari postingan lain. Penulis komentar utama dan pemilik postingan menerima notifikasi balasan, kecuali mereka adalah penulis balasan itu sendiri.
 
+Komentar dan balasan Suara Kader dapat dilaporkan oleh kader selain penulisnya, dibatasi 10 laporan per jam per akun. Laporan tampil pada panel moderasi admin dan dapat disembunyikan, ditampilkan kembali, ditandai selesai, atau dihapus; semua tindakan admin dicatat pada audit log.
+
 Notifikasi in-app tahap awal mencakup follow, komentar, dan apresiasi pada Suara Kader; aksi milik sendiri dan pembatalan follow/apresiasi tidak mengirim notifikasi. Pengiriman email, WhatsApp, preferensi kanal, serta notifikasi untuk artikel masih di luar batch ini.
 
 ## 8. Gamifikasi dan moderasi
@@ -277,6 +279,8 @@ Setiap fitur sosial wajib memiliki:
 - panel admin untuk meninjau laporan;
 - jejak audit untuk tindakan moderator;
 - aturan banding atau pemulihan bila konten keliru diturunkan.
+
+Panel `/admin/komentar` memoderasi komentar artikel dan menyediakan antrean laporan terpisah untuk komentar Suara Kader beserta konteks postingan.
 
 Jangan menambahkan fitur viral sebelum jalur moderasi minimum tersedia.
 

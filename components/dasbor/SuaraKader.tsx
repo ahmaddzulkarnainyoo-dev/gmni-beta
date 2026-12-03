@@ -87,6 +87,8 @@ export function SuaraKader({
   const [isiKomentar, setIsiKomentar] = useState("");
   const [balasKe, setBalasKe] = useState<{ postinganId: string; komentarId: string; nama: string } | null>(null);
   const [memuatKomentar, setMemuatKomentar] = useState(false);
+  const [laporanKomentar, setLaporanKomentar] = useState<{ id: string; pesan: string; error: boolean } | null>(null);
+  const [memuatLaporanKomentar, setMemuatLaporanKomentar] = useState<string | null>(null);
   const feed = [
     ...posts.map((post) => ({ jenis: "suara" as const, id: post.id, createdAt: post.createdAt, post })),
     ...aktivitas.map((item) => ({ jenis: "aktivitas" as const, id: item.id, createdAt: item.createdAt, item })),
@@ -146,6 +148,25 @@ export function SuaraKader({
     setError(res.ok ? "Laporan diterima dan akan ditinjau." : "Laporan gagal dikirim.");
   }
 
+  async function laporKomentar(postinganId: string, komentarId: string) {
+    setMemuatLaporanKomentar(komentarId);
+    setLaporanKomentar(null);
+    try {
+      const res = await fetch(`/api/kader/postingan/${postinganId}/komentar/${komentarId}/lapor`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Laporan komentar gagal dikirim.");
+      setLaporanKomentar({ id: postinganId, pesan: "Laporan diterima dan akan ditinjau.", error: false });
+    } catch (e) {
+      setLaporanKomentar({
+        id: postinganId,
+        pesan: e instanceof Error ? e.message : "Laporan komentar gagal dikirim.",
+        error: true,
+      });
+    } finally {
+      setMemuatLaporanKomentar(null);
+    }
+  }
+
   return <div className="space-y-5">
     <form id="buat-suara" onSubmit={kirim} className="border-2 border-hitam-900 bg-white p-4">
       <div className="flex items-center justify-between gap-3"><h2 className="font-serif text-xl font-extrabold text-hitam-900">Suara Kader</h2><span className="font-mono text-[10px] uppercase tracking-widest text-hitam-400">{isi.length}/1000</span></div>
@@ -159,7 +180,31 @@ export function SuaraKader({
       <div className="flex items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden border-2 border-hitam-900 bg-hitam-900 font-serif font-bold text-white">{p.penulis.fotoProfil ? <img src={p.penulis.fotoProfil} alt="" className="h-full w-full object-cover" /> : p.penulis.namaLengkap.slice(0, 1)}</div><div className="min-w-0"><Link href={`/profil/${p.penulis.username}`} className="font-bold text-hitam-900 hover:text-gmnimerah-600">{p.penulis.namaLengkap}</Link><p className="font-mono text-[10px] uppercase tracking-widest text-hitam-400">@{p.penulis.username} · {waktu(p.createdAt)}</p></div></div>
       <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-hitam-800">{p.isi}</p>
       <div className="mt-4 flex gap-4 border-t border-hitam-100 pt-3 font-mono text-[11px] font-bold uppercase tracking-widest"><button type="button" onClick={() => reaksi(p.id)} className={p.reaksiSaya ? "text-gmnimerah-600" : "text-hitam-500 hover:text-gmnimerah-600"}>Apresiasi {p._count.reaksi}</button><button type="button" onClick={() => bukaKomentar(p.id)} className="text-hitam-500 hover:text-gmnimerah-600">Komentar {p._count.komentar}</button><button type="button" onClick={() => lapor(p.id)} className="ml-auto text-hitam-400 hover:text-gmnimerah-600">Lapor</button></div>
-      {komentarTerbuka === p.id && <div className="mt-4 border-t border-hitam-100 pt-4"><div className="space-y-4">{(komentar[p.id] ?? []).map((k) => <div key={k.id} className="border-l-2 border-hitam-200 pl-3"><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">{k.penulis.namaLengkap} · @{k.penulis.username}</p><p className="mt-1 whitespace-pre-wrap text-sm text-hitam-800">{k.isi}</p><button type="button" onClick={() => { setBalasKe({ postinganId: p.id, komentarId: k.id, nama: k.penulis.namaLengkap }); setIsiKomentar(""); }} className="mt-2 font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:underline">Balas</button>{k.balasan.length > 0 && <div className="mt-3 space-y-3 border-l-2 border-hitam-100 pl-3">{k.balasan.map((balasan) => <div key={balasan.id}><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">{balasan.penulis.namaLengkap} · @{balasan.penulis.username}</p><p className="mt-1 whitespace-pre-wrap text-sm text-hitam-800">{balasan.isi}</p></div>)}</div>}</div>)}</div><div className="mt-4">{balasKe?.postinganId === p.id && <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-hitam-500"><span>Membalas {balasKe.nama}</span><button type="button" onClick={() => setBalasKe(null)} className="underline">Batal</button></div>}<div className="flex gap-2"><input value={isiKomentar} onChange={(e) => setIsiKomentar(e.target.value)} maxLength={1500} aria-label={balasKe?.postinganId === p.id ? `Balas komentar ${balasKe.nama}` : "Tulis komentar"} placeholder={balasKe?.postinganId === p.id ? `Balas ${balasKe.nama}...` : "Tulis komentar..."} className="min-w-0 flex-1 border-2 border-hitam-900 px-3 py-2 text-sm" /><button type="button" disabled={memuatKomentar || isiKomentar.trim().length < 3} onClick={() => kirimKomentar(p.id)} className="bg-gmnimerah-500 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white disabled:opacity-50">{balasKe?.postinganId === p.id ? "Balas" : "Kirim"}</button></div></div></div>}
+      {komentarTerbuka === p.id && <div className="mt-4 border-t border-hitam-100 pt-4">
+        <div className="space-y-4">
+          {(komentar[p.id] ?? []).map((k) => <div key={k.id} className="border-l-2 border-hitam-200 pl-3">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">{k.penulis.namaLengkap} · @{k.penulis.username}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-hitam-800">{k.isi}</p>
+            <div className="mt-2 flex gap-3">
+              <button type="button" onClick={() => { setBalasKe({ postinganId: p.id, komentarId: k.id, nama: k.penulis.namaLengkap }); setIsiKomentar(""); }} className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:underline">Balas</button>
+              <button type="button" disabled={memuatLaporanKomentar === k.id} onClick={() => laporKomentar(p.id, k.id)} className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-400 hover:text-gmnimerah-600 disabled:opacity-50">{memuatLaporanKomentar === k.id ? "Melaporkan..." : "Lapor"}</button>
+            </div>
+            {k.balasan.length > 0 && <div className="mt-3 space-y-3 border-l-2 border-hitam-100 pl-3">{k.balasan.map((balasan) => <div key={balasan.id}>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">{balasan.penulis.namaLengkap} · @{balasan.penulis.username}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-hitam-800">{balasan.isi}</p>
+              <button type="button" disabled={memuatLaporanKomentar === balasan.id} onClick={() => laporKomentar(p.id, balasan.id)} className="mt-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-400 hover:text-gmnimerah-600 disabled:opacity-50">{memuatLaporanKomentar === balasan.id ? "Melaporkan..." : "Lapor"}</button>
+            </div>)}</div>}
+          </div>)}
+        </div>
+        {laporanKomentar?.id === p.id && <p role={laporanKomentar.error ? "alert" : "status"} className={`mt-3 text-sm font-semibold ${laporanKomentar.error ? "text-gmnimerah-700" : "text-hitam-600"}`}>{laporanKomentar.pesan}</p>}
+        <div className="mt-4">
+          {balasKe?.postinganId === p.id && <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-hitam-500"><span>Membalas {balasKe.nama}</span><button type="button" onClick={() => setBalasKe(null)} className="underline">Batal</button></div>}
+          <div className="flex gap-2">
+            <input value={isiKomentar} onChange={(e) => setIsiKomentar(e.target.value)} maxLength={1500} aria-label={balasKe?.postinganId === p.id ? `Balas komentar ${balasKe.nama}` : "Tulis komentar"} placeholder={balasKe?.postinganId === p.id ? `Balas ${balasKe.nama}...` : "Tulis komentar..."} className="min-w-0 flex-1 border-2 border-hitam-900 px-3 py-2 text-sm" />
+            <button type="button" disabled={memuatKomentar || isiKomentar.trim().length < 3} onClick={() => kirimKomentar(p.id)} className="bg-gmnimerah-500 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white disabled:opacity-50">{balasKe?.postinganId === p.id ? "Balas" : "Kirim"}</button>
+          </div>
+        </div>
+      </div>}
       </article>;
     })() : item.item.jenis === "artikel" ? (
       <article key={`artikel-${item.id}`} className="border-2 border-hitam-900 bg-kertas-100 p-4">
