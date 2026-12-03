@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { htmlKeMd, mdKeHtml } from "@/lib/markdown";
-import { idYoutube, sisipAtKursor } from "@/lib/editor-util";
+import { idYoutube } from "@/lib/editor-util";
 import { PanelPengaturan } from "@/components/dasbor/PanelPengaturan";
 import type { StatusArtikel, VisibilitasPenulis } from "@prisma/client";
 
@@ -43,7 +43,16 @@ type DataArtikelEdit = {
   tagIds: string[];
 };
 
-type StatusSimpan = "siap" | "menyimpan" | "tersimpan" | "gagal";
+type StatusSimpan = "menunggu" | "menyimpan" | "tersimpan" | "gagal";
+type StatusSimpanLokal = "siap" | "menyimpan" | "tersimpan" | "gagal";
+type FormatMarkdown = {
+  label: string;
+  awalan: string;
+  akhiran?: string;
+  contoh: string;
+  blok?: boolean;
+  pemisah?: boolean;
+};
 type DataDraf = {
   judul: string;
   ringkasan: string;
@@ -91,14 +100,14 @@ const PILIHAN_VISIBILITAS: Array<{ nilai: VisibilitasPenulis; label: string; ban
   },
 ];
 
-/** Tombol sisip Markdown pada toolbar editor (gaya Medium). */
-const SNIPPET_MD: Array<{ teks: string; label: string }> = [
-  { teks: "## ", label: "H2" },
-  { teks: "- ", label: "List" },
-  { teks: "**teks**", label: "Bold" },
-  { teks: "_teks_", label: "Miring" },
-  { teks: "> ", label: "Kutipan" },
-  { teks: "\n\n---\n\n", label: "Pemisah" },
+/** Format Markdown yang tersedia di toolbar editor. */
+const FORMAT_MD: FormatMarkdown[] = [
+  { awalan: "**", akhiran: "**", label: "Tebal", contoh: "teks" },
+  { awalan: "_", akhiran: "_", label: "Miring", contoh: "teks" },
+  { awalan: "## ", label: "H2", contoh: "Judul bagian", blok: true },
+  { awalan: "- ", label: "Daftar", contoh: "Item daftar", blok: true },
+  { awalan: "> ", label: "Kutipan", contoh: "Kutipan", blok: true },
+  { awalan: "\n\n---\n\n", label: "Pemisah", contoh: "", pemisah: true },
 ];
 
 /** Editor artikel Markdown + pratinjau (mode buat & mode edit). */
@@ -137,13 +146,17 @@ export function FormArtikel({
   const [gambarUtama, setGambarUtama] = useState(artikel?.gambarUtama ?? "");
   const [panel, setPanel] = useState(false);
   const [fokus, setFokus] = useState(false);
-  const [statusSimpan, setStatusSimpan] = useState<StatusSimpan>("siap");
+  const [seretGambar, setSeretGambar] = useState(false);
+  const [statusSimpan, setStatusSimpan] = useState<StatusSimpan>("menunggu");
+  const [statusSimpanLokal, setStatusSimpanLokal] = useState<StatusSimpanLokal>("siap");
   const [artikelId, setArtikelId] = useState(artikel?.id ?? "");
   const autosaveSiap = useRef(false);
   const kontenRef = useRef<HTMLTextAreaElement>(null);
   const ringkasanRef = useRef<HTMLTextAreaElement>(null);
   const unggahGambarRef = useRef<HTMLInputElement>(null);
   const unggahCoverArtikelRef = useRef<HTMLInputElement>(null);
+  const rentangKursorRef = useRef<{ awal: number; akhir: number } | null>(null);
+  const kontenNilaiRef = useRef(konten);
 
   const pratinjauHtml = useMemo(() => mdKeHtmlAman(konten), [konten]);
   const statistik = useMemo(() => {
@@ -158,6 +171,22 @@ export function FormArtikel({
     };
   }, [konten]);
   const slugPreview = judul.trim().toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").slice(0, 80) || "judul-artikel";
+  const labelStatusSimpan =
+    statusSimpan === "menyimpan"
+      ? "Menyimpan ke akun…"
+      : statusSimpan === "tersimpan"
+        ? "Draf tersimpan di akun"
+        : statusSimpan === "gagal"
+          ? statusSimpanLokal === "tersimpan"
+            ? "Gagal ke akun; aman di perangkat"
+            : "Gagal menyimpan"
+          : statusSimpanLokal === "menyimpan"
+            ? "Menyimpan di perangkat…"
+            : statusSimpanLokal === "tersimpan"
+              ? "Tersimpan di perangkat"
+              : statusSimpanLokal === "gagal"
+                ? "Gagal menyimpan di perangkat"
+                : "Belum ada perubahan";
 
   useEffect(() => {
     autosaveSiap.current = true;
@@ -175,16 +204,18 @@ export function FormArtikel({
 
   useEffect(() => {
     if (!autosaveSiap.current) return;
-    setStatusSimpan("menyimpan");
+    setStatusSimpanLokal("menyimpan");
     const timer = window.setTimeout(() => {
-      try { window.localStorage.setItem(kunciDraf, JSON.stringify({ ...dataDraf, disimpanAt: new Date().toISOString() })); setStatusSimpan("tersimpan"); }
-      catch { setStatusSimpan("gagal"); }
+      try { window.localStorage.setItem(kunciDraf, JSON.stringify({ ...dataDraf, disimpanAt: new Date().toISOString() })); setStatusSimpanLokal("tersimpan"); }
+      catch { setStatusSimpanLokal("gagal"); }
     }, 500);
     return () => window.clearTimeout(timer);
   }, [dataDraf, kunciDraf]);
 
   useEffect(() => {
-    if (!autosaveSiap.current || !kategoriId) return;
+    if (!autosaveSiap.current) return;
+    setStatusSimpan("menunggu");
+    if (!kategoriId) return;
     if (!artikelId && !judul.trim() && !ringkasan.trim() && !konten.trim()) return;
     const timer = window.setTimeout(async () => {
       setStatusSimpan("menyimpan");
@@ -214,20 +245,118 @@ export function FormArtikel({
   }, [ringkasan]);
 
   function sisip(teks: string) {
-    setKonten((k) => (k.length === 0 ? teks : `${k}\n\n${teks}`));
+    const nilai = kontenNilaiRef.current;
+    perbaruiKonten(nilai.length === 0 ? teks : `${nilai}\n\n${teks}`);
     setPratinjau(false);
   }
 
+  function perbaruiKonten(nilai: string) {
+    kontenNilaiRef.current = nilai;
+    setKonten(nilai);
+  }
+
+  function ambilRentangKursor() {
+    const ta = kontenRef.current;
+    const rentang = ta
+      ? { awal: ta.selectionStart, akhir: ta.selectionEnd }
+      : { awal: kontenNilaiRef.current.length, akhir: kontenNilaiRef.current.length };
+    rentangKursorRef.current = rentang;
+    return rentang;
+  }
+
+  function gantiRentang(
+    awal: number,
+    akhir: number,
+    teksBaru: string,
+    seleksiAwal: number,
+    seleksiAkhir: number,
+  ) {
+    const nilai = kontenNilaiRef.current;
+    const awalAman = Math.min(awal, nilai.length);
+    const akhirAman = Math.max(awalAman, Math.min(akhir, nilai.length));
+    perbaruiKonten(`${nilai.slice(0, awalAman)}${teksBaru}${nilai.slice(akhirAman)}`);
+    setPratinjau(false);
+    const rentangBerikutnya = {
+      awal: awalAman + seleksiAwal,
+      akhir: awalAman + seleksiAkhir,
+    };
+    rentangKursorRef.current = rentangBerikutnya;
+    requestAnimationFrame(() => {
+      const ta = kontenRef.current;
+      ta?.focus();
+      ta?.setSelectionRange(rentangBerikutnya.awal, rentangBerikutnya.akhir);
+    });
+  }
+
+  function formatMarkdown(format: FormatMarkdown) {
+    const rentang = ambilRentangKursor();
+    const awal = rentang.awal;
+    const akhir = rentang.akhir;
+    const nilai = kontenNilaiRef.current;
+    const terpilih = nilai.slice(awal, akhir);
+
+    if (format.pemisah) {
+      const posisi = awal;
+      gantiRentang(posisi, posisi, "\n\n---\n\n", 7, 7);
+      return;
+    }
+
+    if (!format.blok) {
+      const isi = terpilih || format.contoh;
+      const teksBaru = `${format.awalan}${isi}${format.akhiran ?? ""}`;
+      const seleksiAwal = format.awalan.length;
+      const seleksiAkhir = seleksiAwal + isi.length;
+      gantiRentang(awal, akhir, teksBaru, seleksiAwal, seleksiAkhir);
+      return;
+    }
+
+    const awalBaris = nilai.lastIndexOf("\n", Math.max(0, awal - 1)) + 1;
+    let akhirBaris = nilai.indexOf("\n", akhir);
+    if (akhirBaris === -1) akhirBaris = nilai.length;
+    const barisTerpilih = nilai.slice(awalBaris, akhirBaris);
+    const isi = barisTerpilih || format.contoh;
+    const teksBaru = isi
+      .split("\n")
+      .map((baris) => `${format.awalan}${baris}`)
+      .join("\n");
+    const seleksiAwal = format.awalan.length;
+    const seleksiAkhir = teksBaru.length;
+    gantiRentang(awalBaris, akhirBaris, teksBaru, seleksiAwal, seleksiAkhir);
+  }
+
+  function tanganiShortcut(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const format = e.key.toLowerCase() === "b"
+      ? FORMAT_MD.find((item) => item.label === "Tebal")
+      : e.key.toLowerCase() === "i"
+        ? FORMAT_MD.find((item) => item.label === "Miring")
+        : undefined;
+    if (!format) return;
+    e.preventDefault();
+    formatMarkdown(format);
+  }
+
   /** Sisip teks Markdown tepat pada kursor textarea isi artikel. */
-  function sisipKursor(teks: string) {
+  function sisipKursor(teks: string, rentang?: { awal: number; akhir: number }) {
     const ta = kontenRef.current;
     if (!ta) {
       sisip(teks);
       return;
     }
-    const hasil = sisipAtKursor(ta, konten, teks);
-    setKonten(hasil.nilai);
+    const nilai = kontenNilaiRef.current;
+    const rentangSisip = rentang ?? rentangKursorRef.current ?? {
+      awal: ta.selectionStart ?? nilai.length,
+      akhir: ta.selectionEnd ?? nilai.length,
+    };
+    const awal = Math.min(rentangSisip.awal, nilai.length);
+    const akhir = Math.max(awal, Math.min(rentangSisip.akhir, nilai.length));
+    const hasil = {
+      nilai: `${nilai.slice(0, awal)}${teks}${nilai.slice(akhir)}`,
+      posisi: awal + teks.length,
+    };
+    perbaruiKonten(hasil.nilai);
     setPratinjau(false);
+    rentangKursorRef.current = { awal: hasil.posisi, akhir: hasil.posisi };
     requestAnimationFrame(() => {
       ta.focus();
       ta.setSelectionRange(hasil.posisi, hasil.posisi);
@@ -262,30 +391,78 @@ export function FormArtikel({
   }
 
   /** Unggah gambar isi artikel (maks 2 MB) lalu sisip Markdown pada kursor. */
-  async function unggahGambarKonten(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function unggahFileKonten(
+    files: File[],
+    rentang: { awal: number; akhir: number },
+  ) {
+    if (files.length === 0) return;
     setUnggahGambar(true);
     setEror(null);
     setInfo(null);
+    const markdown: string[] = [];
+    const gagal: string[] = [];
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("jenis", "artikel");
-      const res = await fetch("/api/media", { method: "POST", body: fd });
-      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
-      if (!res.ok || !data.ok || !data.url) {
-        setEror(data.error ?? "Upload gagal. Coba gambar lain (maks 2 MB).");
-        return;
+      for (const file of files) {
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("jenis", "artikel");
+          const res = await fetch("/api/media", { method: "POST", body: fd });
+          const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+          if (!res.ok || !data.ok || !data.url) {
+            gagal.push(data.error ?? `${file.name}: upload gagal.`);
+            continue;
+          }
+          const alt = file.name
+            .replace(/\.[a-z0-9]+$/i, "")
+            .replace(/[\[\]\\\r\n]/g, " ")
+            .trim() || "Gambar";
+          markdown.push(`![${alt}](${data.url})`);
+        } catch {
+          gagal.push(`${file.name}: tidak dapat menghubungi server untuk upload.`);
+        }
       }
-      sisipKursor(`\n![${file.name.replace(/\.[a-z0-9]+$/i, "")}](${data.url})\n`);
-      setInfo("Gambar tersisip ke isi artikel (lihat Pratinjau).");
-    } catch {
-      setEror("Tidak dapat menghubungi server untuk upload.");
+
+      if (markdown.length > 0) {
+        sisipKursor(
+          `\n${markdown.join("\n\n")}\n`,
+          rentangKursorRef.current ?? rentang,
+        );
+        setInfo(`${markdown.length} gambar tersisip ke isi artikel.`);
+      }
+      if (gagal.length > 0) setEror(gagal.join(" "));
     } finally {
       setUnggahGambar(false);
     }
+  }
+
+  function unggahGambarKonten(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    void unggahFileKonten(
+      files.filter((file) => file.type.startsWith("image/")),
+      rentangKursorRef.current ?? ambilRentangKursor(),
+    );
+  }
+
+  function tanganiPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    if (files.length === 0) return;
+    e.preventDefault();
+    void unggahFileKonten(files, ambilRentangKursor());
+  }
+
+  function tanganiDrop(e: React.DragEvent<HTMLTextAreaElement>) {
+    setSeretGambar(false);
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    const files = Array.from(e.dataTransfer.files).filter((file) => file.type.startsWith("image/"));
+    if (files.length === 0) {
+      setEror("Hanya gambar yang dapat disisipkan ke isi tulisan.");
+      setInfo(null);
+      return;
+    }
+    void unggahFileKonten(files, ambilRentangKursor());
   }
 
   /** Sisip video YouTube berupa token :::youtube <ID>::: pada kursor. */
@@ -310,7 +487,8 @@ export function FormArtikel({
     const ta = kontenRef.current;
     const mulai = ta?.selectionStart ?? konten.length;
     const akhir = ta?.selectionEnd ?? mulai;
-    const terpilih = konten.slice(mulai, akhir);
+    const nilai = kontenNilaiRef.current;
+    const terpilih = nilai.slice(mulai, akhir);
     const masukanUrl = window.prompt("Tempel URL tautan:", "https://");
     if (!masukanUrl) return;
     const url = masukanUrl.trim();
@@ -320,10 +498,11 @@ export function FormArtikel({
     }
     const label = terpilih || window.prompt("Teks tautan:", "Baca selengkapnya")?.trim();
     if (!label) return;
-    const awal = konten.slice(0, mulai);
-    const akhirKonten = konten.slice(akhir);
+    const kontenSaatIni = kontenNilaiRef.current;
+    const awal = kontenSaatIni.slice(0, mulai);
+    const akhirKonten = kontenSaatIni.slice(akhir);
     const sisipan = `[${label}](${url})`;
-    setKonten(`${awal}${sisipan}${akhirKonten}`);
+    perbaruiKonten(`${awal}${sisipan}${akhirKonten}`);
     setPratinjau(false);
     setEror(null);
     setInfo("Tautan ditambahkan.");
@@ -340,6 +519,7 @@ export function FormArtikel({
   async function simpan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setMemuat(true);
+    setStatusSimpan("menyimpan");
     setEror(null);
     setInfo(null);
 
@@ -397,94 +577,47 @@ export function FormArtikel({
       router.refresh();
     } catch {
       setEror("Tidak dapat menghubungi server.");
+      setStatusSimpan("gagal");
       setMemuat(false);
     }
   }
 
   return (
     <form onSubmit={simpan} className={`${fokus ? "editor-fokus" : ""} pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-6`}>
-      <div className="editor-chrome mb-4 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
-        <p className="font-bold text-hitam-900">Cara menulis dan mengirim artikel:</p>
-        <ol className="mt-1 list-inside list-decimal space-y-0.5">
-          <li>Isi judul, ringkasan, kategori, dan isi tulisan minimal 40 karakter.</li>
-          <li>Gunakan toolbar untuk format; tombol unggah gambar akan menyisipkan gambar ke posisi kursor.</li>
-          <li>Pilih Pratinjau untuk memeriksa tampilan sebelum menyimpan.</li>
-          <li>Simpan Draf untuk melanjutkan nanti, atau Simpan &amp; Ajukan agar redaksi meninjau tulisan.</li>
+      <details className="editor-chrome mb-4 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
+        <summary className="cursor-pointer font-bold text-hitam-900">Tips menulis dan menyimpan</summary>
+        <ol className="mt-2 list-inside list-decimal space-y-1">
+          <li>Isi tulisan minimal 40 karakter; ringkasan dan cover bersifat opsional.</li>
+          <li>Pilih teks untuk memformat, atau gunakan Ctrl/Cmd+B dan Ctrl/Cmd+I.</li>
+          <li>Pratinjau memeriksa tampilan; draf tersimpan otomatis di perangkat dan akun.</li>
+          <li>Simpan &amp; Ajukan mengirim tulisan ke redaksi untuk ditinjau.</li>
         </ol>
-      </div>
+      </details>
       {/* Aksi halaman dipisahkan dari toolbar agar tidak bertumpuk di mobile. */}
-      <div className="sticky top-0 z-30 -mx-3 mb-3 border-b border-hitam-200 bg-kertas-50/90 px-3 py-2 backdrop-blur-md sm:-mx-4 sm:mb-4 sm:px-4">
+      <div className="z-30 -mx-3 mb-3 border-b border-hitam-200 bg-kertas-50/90 px-3 py-2 sm:sticky sm:top-0 sm:backdrop-blur-md sm:-mx-4 sm:mb-4 sm:px-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="shrink-0 font-serif text-sm font-bold text-hitam-900">
             {buat ? "Tulisan Baru" : "Edit Tulisan"}
           </span>
           <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-            <button type="button" onClick={() => setFokus((nilai) => !nilai)} className="min-h-10 flex-1 border border-hitam-200 bg-white px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-hitam-700 transition-colors hover:border-hitam-900 hover:text-hitam-900 sm:flex-none">{fokus ? "Keluar Fokus" : "Mode Fokus"}</button>
+            <button type="button" onClick={() => setFokus((nilai) => !nilai)} className="min-h-11 flex-1 border border-hitam-200 bg-white px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-hitam-700 transition-colors hover:border-hitam-900 hover:text-hitam-900 sm:flex-none">{fokus ? "Keluar Fokus" : "Mode Fokus"}</button>
             <button
               type="button"
               onClick={() => setPanel(true)}
-              className="min-h-10 flex-1 border border-hitam-200 bg-white px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-hitam-700 transition-colors hover:border-hitam-900 hover:text-hitam-900 sm:flex-none"
+              className="min-h-11 flex-1 border border-hitam-200 bg-white px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-hitam-700 transition-colors hover:border-hitam-900 hover:text-hitam-900 sm:flex-none"
             >
               Kategori &amp; Tag
             </button>
             <button
               type="button"
               onClick={() => setPratinjau((p) => !p)}
-              className="min-h-10 flex-1 border border-hitam-900 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white sm:flex-none"
+              className="min-h-11 flex-1 border border-hitam-900 px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white sm:flex-none"
             >
               {pratinjau ? "Tulis" : "Pratinjau"}
             </button>
           </div>
         </div>
       </div>
-
-      {/* Toolbar format melayang di atas bilah simpan saat menulis di mobile. */}
-      {!pratinjau && (
-        <div
-          role="toolbar"
-          aria-label="Pemformatan tulisan"
-          className="sticky bottom-16 z-20 -mx-3 mb-6 border-y border-hitam-200 bg-kertas-50/95 px-3 py-1.5 pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_12px_rgba(0,0,0,0.08)] backdrop-blur-md sm:static sm:mx-0 sm:border-y-0 sm:px-0 sm:py-0 sm:shadow-none"
-        >
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5">
-            {SNIPPET_MD.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => sisipKursor(s.teks)}
-                className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] text-hitam-600 transition-colors hover:border-hitam-200 hover:bg-white hover:text-hitam-900"
-                aria-label={`Sisipkan ${s.label}`}
-              >
-                {s.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              disabled={unggahGambar}
-              onClick={() => unggahGambarRef.current?.click()}
-              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white disabled:opacity-50"
-              aria-label="Sisipkan gambar"
-            >
-              {unggahGambar ? "Mengunggah…" : "Gambar"}
-            </button>
-            <button
-              type="button"
-              onClick={sisipTautan}
-              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white"
-              aria-label="Sisipkan tautan"
-            >
-              Link
-            </button>
-            <button
-              type="button"
-              onClick={sisipVideo}
-              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white"
-              aria-label="Sisipkan video YouTube"
-            >
-              Video
-            </button>
-          </div>
-        </div>
-      )}
 
       {eror && (
         <p role="alert" className="mb-6 border-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm font-semibold text-gmnimerah-700">
@@ -497,7 +630,7 @@ export function FormArtikel({
         </p>
       )}
 
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-2xl">
         <label className="block">
           <span className="sr-only">Judul</span>
           <input
@@ -511,56 +644,6 @@ export function FormArtikel({
           />
         </label>
 
-        {gambarUtama && (
-          <div className="mt-4 block">
-            <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
-              Gambar Cover
-            </span>
-            <button
-              type="button"
-              onClick={() => unggahCoverArtikelRef.current?.click()}
-              disabled={unggahCoverArtikel}
-              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white disabled:opacity-50"
-              aria-label="Ganti gambar cover"
-            >
-              {unggahCoverArtikel ? "Mengunggah…" : "Ganti Cover"}
-            </button>
-            <input
-              ref={unggahCoverArtikelRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              onChange={handleUnggahCoverArtikel}
-              className="hidden"
-              aria-hidden
-              tabIndex={-1}
-            />
-          </div>
-        )}
-        {!gambarUtama && (
-          <div className="mt-4 block">
-            <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
-              Gambar Cover (opsional)
-            </span>
-            <button
-              type="button"
-              onClick={() => unggahCoverArtikelRef.current?.click()}
-              disabled={unggahCoverArtikel}
-              className="min-h-10 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-[11px] font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-200 hover:bg-white disabled:opacity-50"
-              aria-label="Unggah gambar cover"
-            >
-              {unggahCoverArtikel ? "Mengunggah…" : "Unggah Cover"}
-            </button>
-            <input
-              ref={unggahCoverArtikelRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              onChange={handleUnggahCoverArtikel}
-              className="hidden"
-              aria-hidden
-              tabIndex={-1}
-            />
-          </div>
-        )}
         <label className="mt-4 block">
           <span className="sr-only">Ringkasan</span>
           <textarea
@@ -574,9 +657,185 @@ export function FormArtikel({
           />
         </label>
 
-        <details className="editor-chrome mt-6 border border-hitam-200 bg-kertas-100 px-3 py-2">
-          <summary className="cursor-pointer font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-700">SEO &amp; keterbacaan</summary>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
+      {!pratinjau && (
+        <div className="relative mt-8">
+          <div
+            role="toolbar"
+            aria-label="Pemformatan tulisan"
+            className="sticky top-0 z-20 -mx-3 mb-3 border-y border-hitam-200 bg-kertas-50/95 px-3 py-1.5 shadow-[0_3px_12px_rgba(0,0,0,0.06)] backdrop-blur-md sm:static sm:mx-0 sm:border-y-0 sm:px-0 sm:py-0 sm:shadow-none"
+          >
+            <div className="flex items-center gap-1">
+              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-0.5">
+              {FORMAT_MD.filter((format) => !format.pemisah).map((format) => (
+                <button
+                  key={format.label}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => formatMarkdown(format)}
+                  className="min-h-11 shrink-0 rounded-full border border-transparent px-3 py-2 font-mono text-xs font-semibold text-hitam-700 transition-colors hover:border-hitam-200 hover:bg-white hover:text-hitam-900"
+                  aria-label={`Sisipkan ${format.label}`}
+                >
+                  {format.label}
+                </button>
+              ))}
+              </div>
+              <details className="relative shrink-0">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full border border-hitam-200 px-3 py-2 font-mono text-xs font-bold text-gmnimerah-700 hover:bg-white">
+                  Lainnya
+                </summary>
+                <div className="absolute right-0 top-full z-30 mt-2 grid min-w-44 gap-1 border border-hitam-200 bg-kertas-50 p-2 shadow-lg">
+                  {FORMAT_MD.filter((format) => format.pemisah).map((format) => (
+                    <button
+                      key={format.label}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                        formatMarkdown(format);
+                      }}
+                      className="min-h-11 px-3 text-left font-mono text-xs text-hitam-700 hover:bg-kertas-200"
+                    >
+                      {format.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={unggahGambar}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      ambilRentangKursor();
+                      unggahGambarRef.current?.click();
+                    }}
+                    className="min-h-11 px-3 text-left font-mono text-xs font-bold text-gmnimerah-700 hover:bg-kertas-200 disabled:opacity-50"
+                  >
+                    {unggahGambar ? "Mengunggah gambar…" : "Sisipkan gambar"}
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      sisipTautan();
+                    }}
+                    className="min-h-11 px-3 text-left font-mono text-xs font-bold text-gmnimerah-700 hover:bg-kertas-200"
+                  >
+                    Sisipkan tautan
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      sisipVideo();
+                    }}
+                    className="min-h-11 px-3 text-left font-mono text-xs font-bold text-gmnimerah-700 hover:bg-kertas-200"
+                  >
+                    Sisipkan video
+                  </button>
+                </div>
+              </details>
+            </div>
+          </div>
+          <span className="sr-only">Isi Tulisan (Markdown)</span>
+          <textarea
+            required
+            minLength={40}
+            rows={18}
+            ref={kontenRef}
+            value={konten}
+            onChange={(e) => {
+              rentangKursorRef.current = {
+                awal: e.target.selectionStart,
+                akhir: e.target.selectionEnd,
+              };
+              perbaruiKonten(e.target.value);
+            }}
+            onSelect={(e) => {
+              rentangKursorRef.current = {
+                awal: e.currentTarget.selectionStart,
+                akhir: e.currentTarget.selectionEnd,
+              };
+            }}
+            onKeyDown={tanganiShortcut}
+            onPaste={tanganiPaste}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setSeretGambar(true);
+            }}
+            onDragLeave={() => setSeretGambar(false)}
+            onDrop={tanganiDrop}
+            aria-label="Isi tulisan. Tempel atau seret gambar untuk mengunggah."
+            className={`min-h-[360px] w-full resize-none overflow-hidden border-0 bg-transparent px-0 py-0 font-sans text-lg leading-[1.7] text-hitam-800 outline-none placeholder:text-hitam-300 md:text-xl ${seretGambar ? "rounded-sm bg-gmnimerah-50 ring-2 ring-inset ring-gmnimerah-500" : ""}`}
+            placeholder="Mulai menulis…"
+          />
+          {seretGambar && (
+            <p className="pointer-events-none absolute inset-x-0 top-4 text-center font-mono text-xs font-bold uppercase tracking-widest text-gmnimerah-700">
+              Lepaskan gambar untuk menyisipkan
+            </p>
+          )}
+          {unggahGambar && (
+            <p className="mt-2 font-mono text-xs text-hitam-500" role="status" aria-live="polite">
+              Mengunggah gambar…
+            </p>
+          )}
+          <p className="mt-2 font-mono text-xs text-hitam-500">
+            Pilih teks untuk memformat · Ctrl/Cmd+B tebal · Ctrl/Cmd+I miring · tempel atau seret gambar
+          </p>
+        </div>
+      )}
+
+      <input
+        ref={unggahGambarRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
+        onChange={unggahGambarKonten}
+        className="hidden"
+        aria-hidden
+        tabIndex={-1}
+      />
+
+      {!pratinjau && (
+        <div className="editor-chrome mt-8 border-t border-hitam-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-hitam-700">
+                Gambar sampul <span className="font-normal normal-case tracking-normal text-hitam-500">(opsional)</span>
+              </p>
+              <p className="mt-1 text-xs text-hitam-500">
+                {gambarUtama ? "Sampul sudah ditambahkan." : "Tambahkan gambar yang mewakili tulisan."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => unggahCoverArtikelRef.current?.click()}
+              disabled={unggahCoverArtikel}
+              className="min-h-11 border border-hitam-300 bg-white px-4 py-2 font-mono text-xs font-bold text-gmnimerah-700 transition-colors hover:border-gmnimerah-500 disabled:opacity-50"
+              aria-label={gambarUtama ? "Ganti gambar sampul" : "Unggah gambar sampul"}
+            >
+              {unggahCoverArtikel ? "Mengunggah…" : gambarUtama ? "Ganti sampul" : "Tambah sampul"}
+            </button>
+            <input
+              ref={unggahCoverArtikelRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleUnggahCoverArtikel}
+              className="hidden"
+              aria-hidden
+              tabIndex={-1}
+            />
+          </div>
+        </div>
+      )}
+
+      {!pratinjau && (
+        <details className="editor-chrome mt-4 border border-hitam-200 bg-kertas-100 px-3 py-2">
+          <summary className="min-h-11 cursor-pointer py-3 font-mono text-xs font-bold uppercase tracking-widest text-hitam-700">
+            SEO &amp; keterbacaan
+          </summary>
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
             <div className="border border-hitam-200 bg-white p-3">
               <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-400">Pratinjau hasil pencarian</p>
               <p className="mt-2 truncate text-base font-semibold text-blue-800">{judul || "Judul artikel"}</p>
@@ -590,32 +849,7 @@ export function FormArtikel({
             </div>
           </div>
         </details>
-
-      {!pratinjau && (
-        <div className="mt-8">
-          <span className="sr-only">Isi Tulisan (Markdown)</span>
-          <textarea
-            required
-            minLength={40}
-            rows={18}
-            ref={kontenRef}
-            value={konten}
-            onChange={(e) => setKonten(e.target.value)}
-            className="min-h-[360px] w-full resize-none overflow-hidden border-0 bg-transparent px-0 py-0 font-sans text-lg leading-[1.85] text-hitam-800 outline-none placeholder:text-hitam-300 md:text-xl"
-            placeholder="Mulai menulis…"
-          />
-        </div>
       )}
-
-      <input
-        ref={unggahGambarRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
-        onChange={unggahGambarKonten}
-        className="hidden"
-        aria-hidden
-        tabIndex={-1}
-      />
 
       {pratinjau && (
         <div className="mt-8">
@@ -734,7 +968,7 @@ export function FormArtikel({
               <button
                 type="submit"
                 disabled={memuat}
-                className="bg-gmnimerah-500 px-5 py-2.5 font-sans text-[13px] font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-600 disabled:opacity-50"
+                className="min-h-11 flex-1 bg-gmnimerah-500 px-3 py-2 font-sans text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-600 disabled:opacity-50 sm:flex-none sm:px-5 sm:text-[13px]"
               >
                 {memuat ? "Menyimpan…" : "Simpan Draf"}
               </button>
@@ -742,7 +976,7 @@ export function FormArtikel({
                 type="submit"
                 disabled={memuat}
                 onClick={() => setAjukan(true)}
-                className="border-2 border-hitam-900 px-5 py-2.5 font-sans text-[13px] font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white disabled:opacity-50"
+                className="min-h-11 flex-1 border-2 border-hitam-900 px-3 py-2 font-sans text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white disabled:opacity-50 sm:flex-none sm:px-5 sm:text-[13px]"
               >
                 {memuat ? "Mengajukan…" : "Simpan & Ajukan"}
               </button>
@@ -752,7 +986,7 @@ export function FormArtikel({
               <button
                 type="submit"
                 disabled={memuat}
-                className="bg-gmnimerah-500 px-5 py-2.5 font-sans text-[13px] font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-600 disabled:opacity-50"
+                className="min-h-11 flex-1 bg-gmnimerah-500 px-3 py-2 font-sans text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-600 disabled:opacity-50 sm:flex-none sm:px-5 sm:text-[13px]"
               >
                 {memuat ? "Menyimpan…" : "Simpan Perubahan"}
               </button>
@@ -760,20 +994,20 @@ export function FormArtikel({
                 type="submit"
                 disabled={memuat}
                 onClick={() => setAjukan(true)}
-                className="border-2 border-hitam-900 px-5 py-2.5 font-sans text-[13px] font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white disabled:opacity-50"
+                className="min-h-11 flex-1 border-2 border-hitam-900 px-3 py-2 font-sans text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white disabled:opacity-50 sm:flex-none sm:px-5 sm:text-[13px]"
               >
                 {memuat ? "Mengajukan…" : "Simpan & Ajukan Ulang"}
               </button>
             </>
           )}
-          <span className="font-mono text-[10px] uppercase tracking-widest text-hitam-400" role="status" aria-live="polite">
-            {statusSimpan === "menyimpan" && "Menyimpan..."}
-            {statusSimpan === "tersimpan" && "Tersimpan"}
-            {statusSimpan === "gagal" && "Gagal menyimpan"}
-          </span>
-          <span className="ml-auto font-mono text-[10px] uppercase tracking-widest text-hitam-400">
-            {konten.trim() ? `${konten.trim().split(/\s+/).length} kata` : "0 kata"}
-          </span>
+          <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+            <span className="font-mono text-xs text-hitam-600" role="status" aria-live="polite">
+              {labelStatusSimpan}
+            </span>
+            <span className="shrink-0 font-mono text-xs text-hitam-500">
+              {konten.trim() ? `${konten.trim().split(/\s+/).length} kata` : "0 kata"}
+            </span>
+          </div>
         </div>
       </div>
     </form>
