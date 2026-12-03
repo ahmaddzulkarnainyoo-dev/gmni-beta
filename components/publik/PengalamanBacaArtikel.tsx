@@ -281,13 +281,13 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
 
   return (
     <div className={kelas}>
-      <div className="reader-progress" aria-hidden="true">
+      <div className="reader-progress" role="progressbar" aria-label="Progres membaca artikel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres)}>
         <span style={{ width: `${progres}%` }} />
       </div>
 
       <section className="reader-toolbar" aria-label="Pengaturan membaca">
-        <div className="reader-settings-row">
-          <span className="reader-toolbar-label">Atur baca</span>
+        <div className="reader-settings-row" role="group" aria-label="Tampilan artikel">
+          <span className="reader-toolbar-label">Tampilan</span>
           <div className="reader-control-group" role="group" aria-label="Ukuran teks">
             {(["kecil", "normal", "besar"] as const).map((ukuran) => (
               <button
@@ -347,7 +347,7 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="reader-audio-row">
+        <div className="reader-audio-row" role="group" aria-label="Kontrol audio artikel">
           <span className="reader-toolbar-label">Dengarkan</span>
           {!suaraTersedia ? (
             <span className="reader-audio-note">Baca keras tidak didukung browser ini.</span>

@@ -10,6 +10,16 @@ import {
 import { ambilIdKaderTerblokir } from "@/lib/blokir";
 import { bylineArtikel } from "@/lib/articles";
 
+async function denganFallback<T>(nama: string, ambil: () => Promise<T>, fallback: T, saatGagal?: () => void): Promise<T> {
+  try {
+    return await ambil();
+  } catch (error) {
+    console.error(`[dasbor/feed] Gagal memuat ${nama}:`, error);
+    saatGagal?.();
+    return fallback;
+  }
+}
+
 export const metadata: Metadata = { title: "Feed Kader" };
 export const dynamic = "force-dynamic";
 
@@ -20,21 +30,24 @@ export default async function FeedKaderPage({
 }) {
   const user = await requirePermission("artikel.buat");
   const params = await searchParams;
-  const idTerblokir = await ambilIdKaderTerblokir(user.id);
+  const idTerblokir = await denganFallback(
+    "pengaturan blokir",
+    () => ambilIdKaderTerblokir(user.id),
+    [] as string[],
+  );
   const tab = (Array.isArray(params.tab) ? params.tab[0] : params.tab) === "mengikuti"
     ? "mengikuti"
     : "terbaru";
   const following = tab === "mengikuti"
-    ? await prisma.follower.findMany({
+    ? await denganFallback("kader yang diikuti", () => prisma.follower.findMany({
         where: { pengikutId: user.id },
         select: { diikutiId: true },
-      })
+      }), [] as { diikutiId: string }[])
     : [];
   const penulisDiikuti = [user.id, ...following.map((item) => item.diikutiId)];
   const sekarang = new Date();
   const batasAcara = new Date(sekarang.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const [posts, artikel, prompt, acara] = await Promise.all([
-    prisma.postinganKader.findMany({
+  const hasilSuara = await prisma.postinganKader.findMany({
       where: {
         status: "TERBIT",
         penulis: {
@@ -63,8 +76,14 @@ export default async function FeedKaderPage({
         },
         _count: { select: { reaksi: true, komentar: true } },
       },
-    }),
-    prisma.artikel.findMany({
+    }).then((posts) => ({ posts, gagal: false })).catch((error) => {
+      console.error("[dasbor/feed] Gagal memuat suara kader:", error);
+      return { posts: [], gagal: true };
+    });
+  const gagalMemuatSuara = hasilSuara.gagal;
+  const posts = hasilSuara.posts;
+  const [artikel, prompt, acara] = await Promise.all([
+    denganFallback("artikel terbaru", () => prisma.artikel.findMany({
       where: { status: "TERBIT", tanggalTerbit: { not: null } },
       orderBy: { tanggalTerbit: "desc" },
       take: 12,
@@ -79,8 +98,8 @@ export default async function FeedKaderPage({
         kategori: { select: { nama: true } },
         penulis: { select: { namaLengkap: true, username: true } },
       },
-    }),
-    prisma.promptKomunitas.findMany({
+    }), []),
+    denganFallback("prompt komunitas", () => prisma.promptKomunitas.findMany({
       where: {
         tutupAt: { gt: sekarang },
         ruang: {
@@ -100,8 +119,8 @@ export default async function FeedKaderPage({
         createdAt: true,
         ruang: { select: { nama: true } },
       },
-    }),
-    prisma.acaraKomunitas.findMany({
+    }), []),
+    denganFallback("agenda komunitas", () => prisma.acaraKomunitas.findMany({
       where: {
         status: "TERJADWAL",
         mulaiAt: { gte: sekarang, lte: batasAcara },
@@ -125,15 +144,15 @@ export default async function FeedKaderPage({
         ruang: { select: { nama: true } },
         _count: { select: { rsvp: true } },
       },
-    }),
+    }), []),
   ]);
-  const reactions = await prisma.reaksiPostingan.findMany({
+  const reactions = await denganFallback("apresiasi suara kader", () => prisma.reaksiPostingan.findMany({
     where: {
       userId: user.id,
       postinganId: { in: posts.map((post) => post.id) },
     },
     select: { postinganId: true },
-  });
+  }), []);
   const reacted = new Set(reactions.map((reaction) => reaction.postinganId));
   const data: SuaraKaderPost[] = posts.map((post) => ({
     ...post,
@@ -209,7 +228,7 @@ export default async function FeedKaderPage({
           </Link>
         ))}
       </nav>
-      <SuaraKader awal={data} aktivitas={aktivitas} mengikuti={tab === "mengikuti"} />
+      <SuaraKader key={gagalMemuatSuara ? "feed-gagal" : data.map((post) => post.id).join("|")} awal={data} aktivitas={aktivitas} mengikuti={tab === "mengikuti"} gagalMemuat={gagalMemuatSuara} />
     </div>
   );
 }

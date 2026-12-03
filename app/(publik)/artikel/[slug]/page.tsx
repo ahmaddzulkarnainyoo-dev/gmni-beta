@@ -155,10 +155,10 @@ export default async function HalamanArtikel({
         </div>
       </header>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-y-2 border-hitam-900 py-3">
-        <TombolApresiasi artikelId={artikel.id} />
-        <TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} />
-        <TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} />
+      <div className="mt-6 flex flex-wrap items-center gap-3 border-y-2 border-hitam-900 py-4" role="group" aria-label="Aksi artikel">
+        <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-2"><TombolApresiasi artikelId={artikel.id} /></div>
+        <div className="flex min-h-11 items-center"><TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} /></div>
+        <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-3"><TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} /></div>
       </div>
 
       <PengalamanBacaArtikel>

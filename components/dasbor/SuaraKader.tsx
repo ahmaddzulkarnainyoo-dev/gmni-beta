@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export type SuaraKaderPost = {
@@ -73,11 +74,14 @@ export function SuaraKader({
   awal,
   aktivitas = [],
   mengikuti = false,
+  gagalMemuat = false,
 }: {
   awal: SuaraKaderPost[];
   aktivitas?: SuaraKaderAktivitas[];
   mengikuti?: boolean;
+  gagalMemuat?: boolean;
 }) {
+  const router = useRouter();
   const [posts, setPosts] = useState(awal);
   const [isi, setIsi] = useState("");
   const [memuat, setMemuat] = useState(false);
@@ -89,6 +93,9 @@ export function SuaraKader({
   const [memuatKomentar, setMemuatKomentar] = useState(false);
   const [laporanKomentar, setLaporanKomentar] = useState<{ id: string; pesan: string; error: boolean } | null>(null);
   const [memuatLaporanKomentar, setMemuatLaporanKomentar] = useState<string | null>(null);
+  const [memuatReaksi, setMemuatReaksi] = useState<string | null>(null);
+  const [memuatKomentarUntuk, setMemuatKomentarUntuk] = useState<string | null>(null);
+  const [gangguanInteraksi, setGangguanInteraksi] = useState<string | null>(null);
   const feed = [
     ...posts.map((post) => ({ jenis: "suara" as const, id: post.id, createdAt: post.createdAt, post })),
     ...aktivitas.map((item) => ({ jenis: "aktivitas" as const, id: item.id, createdAt: item.createdAt, item })),
@@ -108,18 +115,37 @@ export function SuaraKader({
   }
 
   async function reaksi(id: string) {
-    const res = await fetch(`/api/kader/postingan/${id}/reaksi`, { method: "POST" });
-    if (!res.ok) return;
-    const data = await res.json();
-    setPosts((lama) => lama.map((p) => p.id === id ? { ...p, reaksiSaya: data.aktif, _count: { ...p._count, reaksi: data.total } } : p));
+    if (memuatReaksi) return;
+    setMemuatReaksi(id);
+    setGangguanInteraksi(null);
+    try {
+      const res = await fetch(`/api/kader/postingan/${id}/reaksi`, { method: "POST" });
+      const data = await res.json() as { aktif?: boolean; total?: number; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Apresiasi belum berhasil disimpan.");
+      setPosts((lama) => lama.map((p) => p.id === id ? { ...p, reaksiSaya: Boolean(data.aktif), _count: { ...p._count, reaksi: data.total ?? p._count.reaksi } } : p));
+    } catch (e) {
+      setGangguanInteraksi(e instanceof Error ? e.message : "Apresiasi belum berhasil disimpan.");
+    } finally {
+      setMemuatReaksi(null);
+    }
   }
 
   async function bukaKomentar(id: string) {
     if (komentarTerbuka === id) { setKomentarTerbuka(null); return; }
     setKomentarTerbuka(id);
     if (komentar[id]) return;
-    const res = await fetch(`/api/kader/postingan/${id}/komentar`);
-    if (res.ok) { const data = await res.json(); setKomentar((lama) => ({ ...lama, [id]: data.komentar })); }
+    setMemuatKomentarUntuk(id);
+    setGangguanInteraksi(null);
+    try {
+      const res = await fetch(`/api/kader/postingan/${id}/komentar`);
+      const data = await res.json() as { komentar?: KomentarPost[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Komentar belum dapat dimuat.");
+      setKomentar((lama) => ({ ...lama, [id]: data.komentar ?? [] }));
+    } catch (e) {
+      setGangguanInteraksi(e instanceof Error ? e.message : "Komentar belum dapat dimuat.");
+    } finally {
+      setMemuatKomentarUntuk(null);
+    }
   }
 
   async function kirimKomentar(id: string) {
@@ -144,8 +170,13 @@ export function SuaraKader({
   }
 
   async function lapor(id: string) {
-    const res = await fetch(`/api/kader/postingan/${id}/lapor`, { method: "POST" });
-    setError(res.ok ? "Laporan diterima dan akan ditinjau." : "Laporan gagal dikirim.");
+    try {
+      const res = await fetch(`/api/kader/postingan/${id}/lapor`, { method: "POST" });
+      const data = await res.json() as { error?: string };
+      setError(res.ok ? "Laporan diterima dan akan ditinjau." : data.error ?? "Laporan gagal dikirim.");
+    } catch {
+      setError("Laporan belum terkirim. Periksa koneksi lalu coba lagi.");
+    }
   }
 
   async function laporKomentar(postinganId: string, komentarId: string) {
@@ -168,6 +199,8 @@ export function SuaraKader({
   }
 
   return <div className="space-y-5">
+    {gagalMemuat && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border-2 border-gmnimerah-600 bg-gmnimerah-50 p-4"><p className="text-sm font-semibold text-hitam-800">Suara kader belum dapat dimuat. Coba muat ulang feed.</p><button type="button" onClick={() => router.refresh()} className="min-h-11 border-2 border-hitam-900 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-900 hover:bg-hitam-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">Coba lagi</button></div>}
+    {gangguanInteraksi && <p role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 p-3 text-sm font-semibold text-gmnimerah-700">{gangguanInteraksi}</p>}
     <form id="buat-suara" onSubmit={kirim} className="border-2 border-hitam-900 bg-white p-4">
       <div className="flex items-center justify-between gap-3"><h2 className="font-serif text-xl font-extrabold text-hitam-900">Suara Kader</h2><span className="font-mono text-[10px] uppercase tracking-widest text-hitam-400">{isi.length}/1000</span></div>
       <textarea value={isi} onChange={(e) => setIsi(e.target.value)} maxLength={1000} rows={4} placeholder="Apa yang sedang kamu pikirkan tentang rakyat, gerakan, atau isu hari ini?" className="mt-3 w-full resize-y border-2 border-hitam-900 px-3 py-2 text-sm leading-relaxed" />
@@ -179,8 +212,9 @@ export function SuaraKader({
       return <article id={`post-${p.id}`} key={`suara-${p.id}`} className="border-2 border-hitam-900 bg-white p-4">
       <div className="flex items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden border-2 border-hitam-900 bg-hitam-900 font-serif font-bold text-white">{p.penulis.fotoProfil ? <img src={p.penulis.fotoProfil} alt="" className="h-full w-full object-cover" /> : p.penulis.namaLengkap.slice(0, 1)}</div><div className="min-w-0"><Link href={`/profil/${p.penulis.username}`} className="font-bold text-hitam-900 hover:text-gmnimerah-600">{p.penulis.namaLengkap}</Link><p className="font-mono text-[10px] uppercase tracking-widest text-hitam-400">@{p.penulis.username} · {waktu(p.createdAt)}</p></div></div>
       <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-hitam-800">{p.isi}</p>
-      <div className="mt-4 flex gap-4 border-t border-hitam-100 pt-3 font-mono text-[11px] font-bold uppercase tracking-widest"><button type="button" onClick={() => reaksi(p.id)} className={p.reaksiSaya ? "text-gmnimerah-600" : "text-hitam-500 hover:text-gmnimerah-600"}>Apresiasi {p._count.reaksi}</button><button type="button" onClick={() => bukaKomentar(p.id)} className="text-hitam-500 hover:text-gmnimerah-600">Komentar {p._count.komentar}</button><button type="button" onClick={() => lapor(p.id)} className="ml-auto text-hitam-400 hover:text-gmnimerah-600">Lapor</button></div>
+      <div className="mt-4 flex flex-wrap gap-4 border-t border-hitam-100 pt-3 font-mono text-[11px] font-bold uppercase tracking-widest"><button type="button" disabled={memuatReaksi === p.id} aria-pressed={p.reaksiSaya} onClick={() => void reaksi(p.id)} className={p.reaksiSaya ? "min-h-11 text-gmnimerah-600 disabled:opacity-50" : "min-h-11 text-hitam-500 hover:text-gmnimerah-600 disabled:opacity-50"}>{memuatReaksi === p.id ? "Menyimpan…" : `Apresiasi ${p._count.reaksi}`}</button><button type="button" aria-expanded={komentarTerbuka === p.id} onClick={() => void bukaKomentar(p.id)} className="min-h-11 text-hitam-500 hover:text-gmnimerah-600">{memuatKomentarUntuk === p.id ? "Memuat komentar…" : `Komentar ${p._count.komentar}`}</button><button type="button" onClick={() => void lapor(p.id)} className="ml-auto min-h-11 text-hitam-400 hover:text-gmnimerah-600">Lapor</button></div>
       {komentarTerbuka === p.id && <div className="mt-4 border-t border-hitam-100 pt-4">
+        {memuatKomentarUntuk === p.id && <p role="status" className="text-sm text-hitam-500">Memuat komentar…</p>}
         <div className="space-y-4">
           {(komentar[p.id] ?? []).map((k) => <div key={k.id} className="border-l-2 border-hitam-200 pl-3">
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">{k.penulis.namaLengkap} · @{k.penulis.username}</p>

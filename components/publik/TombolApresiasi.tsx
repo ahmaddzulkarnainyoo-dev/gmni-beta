@@ -72,7 +72,7 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
       <button
         type="button"
         onClick={() => router.push("/login")}
-        className="inline-flex items-center gap-2 border-2 border-hitam-900 bg-kertas-100 px-4 py-2 font-mono text-[12px] font-bold uppercase tracking-widest text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white"
+        className="inline-flex min-h-11 items-center gap-2 rounded-sm border-2 border-hitam-900 bg-kertas-100 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
       >
         <span aria-hidden="true">👏</span>
         <span>Masuk untuk bertepuk</span>
@@ -90,7 +90,7 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
         onClick={tepuk}
         disabled={memuat || penuh}
         aria-live="polite"
-        className="inline-flex items-center gap-2 border-2 border-hitam-900 bg-white px-4 py-2 font-mono text-[12px] font-bold uppercase tracking-widest text-hitam-900 transition-colors hover:bg-gmnimerah-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-11 items-center gap-2 rounded-sm border-2 border-hitam-900 bg-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-gmnimerah-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {memuat ? <Spinner /> : <span aria-hidden="true">👏</span>}
         <span>{penuh ? `Penuh ${maks}×` : saya > 0 ? `Tepuk lagi (${saya}/${maks})` : "Beri tepuk tangan"}</span>
