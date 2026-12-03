@@ -5,6 +5,7 @@ import {
   enkripsiApiKey,
   PROVIDER_AI_RADAR,
   providerAiValid,
+  radarEncryptionReady,
   ujiKoneksiAi,
 } from "@/lib/ai-keys";
 import { pesanRadar } from "@/lib/radar-errors";
@@ -28,6 +29,7 @@ export async function GET() {
   });
   return NextResponse.json({
     hasKey: Boolean(key),
+    encryptionReady: radarEncryptionReady(),
     provider: key?.provider ?? null,
     model: key?.model ?? null,
     updatedAt: key?.updatedAt.toISOString() ?? null,
@@ -41,6 +43,12 @@ export async function GET() {
 export async function POST(request: Request) {
   const access = await getRadarAccess();
   if (!access.user) return balasanAkses(access.status);
+  if (!radarEncryptionReady()) {
+    return NextResponse.json(
+      { error: "Pengaturan keamanan Radar belum disiapkan oleh pengelola situs. Coba lagi setelah konfigurasi server selesai." },
+      { status: 503 },
+    );
+  }
   if (!lewatRateLimit(`radar-key:${access.user.id}`, 4, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak uji key. Coba lagi sebentar." }, { status: 429 });
   }

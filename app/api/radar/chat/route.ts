@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRadarAccess } from "@/lib/radar-access";
-import { dekripsiApiKey } from "@/lib/ai-keys";
+import { dekripsiApiKey, radarEncryptionReady } from "@/lib/ai-keys";
 import { jawabanChatRadar } from "@/lib/ai-analyze";
 import { pesanRadar } from "@/lib/radar-errors";
 import { lewatRateLimit } from "@/lib/rate-limit";
@@ -19,6 +19,12 @@ function balasanAkses(status: number) {
 export async function POST(request: Request) {
   const access = await getRadarAccess();
   if (!access.user) return balasanAkses(access.status);
+  if (!radarEncryptionReady()) {
+    return NextResponse.json(
+      { error: "Pengaturan keamanan Radar belum disiapkan oleh pengelola situs." },
+      { status: 503 },
+    );
+  }
   if (!lewatRateLimit(`radar-chat:${access.user.id}`, 12, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak pesan. Coba lagi sebentar." }, { status: 429 });
   }

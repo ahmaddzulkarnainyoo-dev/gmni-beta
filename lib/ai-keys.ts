@@ -23,6 +23,16 @@ function encryptionKey(): Buffer {
   return key;
 }
 
+/** Safe readiness check for UI/API status; never exposes the secret itself. */
+export function radarEncryptionReady(): boolean {
+  try {
+    encryptionKey();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function enkripsiApiKey(apiKey: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);

@@ -26,6 +26,10 @@ Ditulis oleh kader terverifikasi, dikurasi oleh redaksi, dibungkus lapisan komun
 # 1. salin konfigurasi lingkungan
 copy .env.example .env        # lalu isi SEED_ADMIN_* & DATABASE_URL
 
+# Radar Narasi juga memerlukan RADAR_ENCRYPTION_KEY (wajib, rahasia server).
+# Buat nilai acak dengan perintah di komentar .env.example, lalu isi .env.
+# Tambahkan nilai yang sama sebagai environment variable di Vercel sebelum kader memakai Radar.
+
 # 2. database lokal (opsional bila belum punya Postgres)
 docker compose up -d
 

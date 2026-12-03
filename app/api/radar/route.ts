@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { StatusRadarLaporan, StatusRadarSumber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRadarAccess } from "@/lib/radar-access";
-import { dekripsiApiKey } from "@/lib/ai-keys";
+import { dekripsiApiKey, radarEncryptionReady } from "@/lib/ai-keys";
 import { analisisRadar } from "@/lib/ai-analyze";
 import { scrapeUrl, ScrapeError } from "@/lib/scrape";
 import { pesanRadar, RADAR_ERROR } from "@/lib/radar-errors";
@@ -45,6 +45,12 @@ export async function GET() {
 export async function POST(request: Request) {
   const access = await getRadarAccess();
   if (!access.user) return balasanAkses(access.status);
+  if (!radarEncryptionReady()) {
+    return NextResponse.json(
+      { error: "Pengaturan keamanan Radar belum disiapkan oleh pengelola situs." },
+      { status: 503 },
+    );
+  }
 
   let body: { topik?: unknown; urls?: unknown };
   try {

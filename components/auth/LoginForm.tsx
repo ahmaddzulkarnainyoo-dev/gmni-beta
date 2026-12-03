@@ -32,11 +32,26 @@ export function LoginForm() {
     e.preventDefault();
     setMemuat(true);
     setEror(null);
+
+    // Browser autofill terkadang mengisi DOM tanpa memicu onChange React.
+    // Ambil nilai langsung dari form agar kredensial tersimpan tetap terkirim.
+    const formData = new FormData(e.currentTarget);
+    const identitasKirim = String(formData.get("email") ?? identitas).trim();
+    const sandiKirim = String(formData.get("password") ?? sandi);
+    const otpKirim = String(formData.get("otpToken") ?? otp);
+    setIdentitas(identitasKirim);
+    setSandi(sandiKirim);
+    if (!identitasKirim || !sandiKirim) {
+      setEror("Isi NIM/email/username dan sandi sebelum masuk.");
+      setMemuat(false);
+      return;
+    }
+
     const hasil = await signIn("credentials", {
       redirect: false,
-      email: identitas,
-      password: sandi,
-      ...(langkahOtp ? { otpToken: otp } : {}),
+      email: identitasKirim,
+      password: sandiKirim,
+      ...(langkahOtp ? { otpToken: otpKirim } : {}),
     });
     if (hasil?.error) {
       if (hasil.error === "OTP_REQUIRED") {
@@ -132,6 +147,7 @@ export function LoginForm() {
         </span>
         <input
           type="text"
+          name="email"
           required
           autoComplete="username"
           value={identitas}
@@ -149,6 +165,7 @@ export function LoginForm() {
       <div className="relative">
         <input
           id="login-password"
+          name="password"
           type={tampilkanSandi ? "text" : "password"}
           required
           autoComplete="current-password"
@@ -191,6 +208,7 @@ export function LoginForm() {
           </span>
           <input
             type="text"
+            name="otpToken"
             required
             inputMode="numeric"
             autoComplete="one-time-code"

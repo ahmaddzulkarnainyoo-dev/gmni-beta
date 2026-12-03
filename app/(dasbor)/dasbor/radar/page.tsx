@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PROVIDER_AI_RADAR } from "@/lib/ai-keys";
+import { PROVIDER_AI_RADAR, radarEncryptionReady } from "@/lib/ai-keys";
 import { prisma } from "@/lib/prisma";
 import { getRadarAccess } from "@/lib/radar-access";
 import { pulihkanAnalisisRadarUsang } from "@/lib/radar-recovery";
@@ -48,6 +48,7 @@ export default async function RadarPage() {
         updatedAt: key.updatedAt.toISOString(),
       } : { hasKey: false, provider: null, model: null, updatedAt: null }}
       providers={Object.entries(PROVIDER_AI_RADAR).map(([id, value]) => ({ id, ...value }))}
+      encryptionReady={radarEncryptionReady()}
     />
   );
 }
