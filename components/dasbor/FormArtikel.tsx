@@ -538,7 +538,7 @@ export function FormArtikel({
     try {
       const url = artikelId ? `/api/artikel/${artikelId}` : "/api/artikel";
       const res = await fetch(url, {
-        method: buat ? "POST" : "PATCH",
+        method: artikelId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
