@@ -8,14 +8,46 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+function resolveRuntimeDatabaseUrl(databaseUrl: string | undefined) {
+  if (!databaseUrl || process.env.VERCEL !== "1") return databaseUrl;
+
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    throw new Error("[prisma] DATABASE_URL harus berupa URL yang valid di Vercel.");
+  }
+
+  if (
+    !url.hostname.endsWith(".pooler.supabase.com") ||
+    url.port !== "5432"
+  ) {
+    return databaseUrl;
+  }
+
+  url.port = "6543";
+  url.searchParams.set("pgbouncer", "true");
+  url.searchParams.set("connection_limit", "1");
+  console.warn(
+    "[prisma] Supabase Session Pooler terdeteksi di Vercel; runtime dialihkan ke Transaction Pooler port 6543.",
+  );
+  return url.toString();
+}
+
+const runtimeDatabaseUrl = resolveRuntimeDatabaseUrl(process.env.DATABASE_URL);
+const prismaOptions = runtimeDatabaseUrl
+  ? { datasources: { db: { url: runtimeDatabaseUrl } } }
+  : undefined;
+
+export const prisma =
+  globalForPrisma.prisma ?? new PrismaClient(prismaOptions);
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
 
 /**
- * Retry koneksi database ke Supabase Session Pooler dengan exponential backoff.
+ * Retry koneksi database ke Supabase pooler dengan exponential backoff.
  * Pooler kadang intermiten (timeout / EMAXCONN), sehingga satu gagal koneksi
  * tidak langsung dianggap database mati — coba ulang beberapa kali sebelum
  * menyerah agar autentikasi dan route API tetap resilient.
