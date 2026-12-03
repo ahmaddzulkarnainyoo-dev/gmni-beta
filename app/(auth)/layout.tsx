@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogoGMNI } from "@/components/brand/LogoGMNI";
+import Image from "next/image";
 
 /**
  * Kerangka halaman autentikasi: fokus, minim gangguan visual. */
@@ -10,7 +10,14 @@ export default function AuthLayout({
     <main className="grid min-h-screen place-items-center bg-kertas-150 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
-          <LogoGMNI className="mx-auto h-12 w-12" />
+          <Image
+            src="/logo.png"
+            alt="Logo Gerakan Mahasiswa Nasional Indonesia"
+            width={88}
+            height={88}
+            priority
+            className="mx-auto h-16 w-16 object-contain"
+          />
           <Link
             href="/"
             className="mt-3 inline-block font-serif text-2xl font-extrabold text-hitam-900"

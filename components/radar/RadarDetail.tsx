@@ -40,14 +40,12 @@ const VIEWS = ["Ringkasan", "Pola", "Linimasa", "Sumber", "Kajian"] as const;
 type View = (typeof VIEWS)[number];
 
 function formatTanggal(nilai: string) {
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(nilai));
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(nilai));
 }
-
-const LABEL_POLA: Record<string, string> = {
-  KEMIRIPAN: "Kemiripan narasi",
-  LONJAKAN_WAKTU: "Lonjakan waktu",
-  KLUSTER_NARASI: "Kluster narasi",
-};
 
 export function RadarDetail({ laporan }: { laporan: Laporan }) {
   const router = useRouter();
@@ -147,7 +145,7 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
       </header>
 
       {error && <p role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-800">{error}</p>}
-      {laporan.status === "GAGAL" && <p role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-800">{pesanRadar(laporan.errorCode)}</p>}
+      {laporan.status === "GAGAL" && <p role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-800">{pesanRadar(laporan.errorCode)} Kembali ke Radar untuk mengirim analisis baru setelah memeriksa sumber dan pengaturan AI.</p>}
       {laporan.status === "PROSES" && <p role="status" className="border-l-4 border-hitam-400 bg-kertas-100 px-4 py-3 text-sm text-hitam-700">Analisis masih diproses. Muat ulang halaman beberapa saat lagi.</p>}
 
       <section aria-label="Ringkasan hasil" className="grid grid-cols-2 gap-px border border-hitam-200 bg-hitam-200 sm:grid-cols-4">

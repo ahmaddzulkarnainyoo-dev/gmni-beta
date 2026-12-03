@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { PROVIDER_AI_RADAR } from "@/lib/ai-keys";
 import { prisma } from "@/lib/prisma";
 import { getRadarAccess } from "@/lib/radar-access";
+import { pulihkanAnalisisRadarUsang } from "@/lib/radar-recovery";
 import { RadarDashboard } from "@/components/radar/RadarDashboard";
 
 export const runtime = "nodejs";
@@ -9,6 +10,10 @@ export const runtime = "nodejs";
 export default async function RadarPage() {
   const access = await getRadarAccess();
   if (!access.user) redirect(access.status === 401 ? "/login" : "/dasbor");
+
+  // A timed-out serverless request cannot update its report after the platform
+  // stops it. Expire old PROCESS records when the owner next opens Radar.
+  await pulihkanAnalisisRadarUsang(access.user.id);
 
   const [laporan, key] = await Promise.all([
     prisma.radarLaporan.findMany({

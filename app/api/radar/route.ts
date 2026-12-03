@@ -7,6 +7,7 @@ import { analisisRadar } from "@/lib/ai-analyze";
 import { scrapeUrl, ScrapeError } from "@/lib/scrape";
 import { pesanRadar, RADAR_ERROR } from "@/lib/radar-errors";
 import { lewatRateLimit } from "@/lib/rate-limit";
+import { pulihkanAnalisisRadarUsang } from "@/lib/radar-recovery";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,6 +25,7 @@ export async function GET() {
   if (!lewatRateLimit(`radar-analysis:${access.user.id}`, 2, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak analisis. Coba lagi sebentar." }, { status: 429 });
   }
+  await pulihkanAnalisisRadarUsang(access.user.id);
   const laporan = await prisma.radarLaporan.findMany({
     where: { userId: access.user.id },
     orderBy: { createdAt: "desc" },

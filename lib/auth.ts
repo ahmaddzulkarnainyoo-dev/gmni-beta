@@ -174,9 +174,6 @@ export const authOptions: NextAuthOptions = {
 
         // Gate 2FA: hanya untuk akun yang mengaktifkannya (opsional).
         if (user.is2FAEnabled && user.totpSecret) {
-          if (user.totpKunciSampai && user.totpKunciSampai > new Date()) {
-            throw new Error("OTP_TERKUNCI");
-          }
           const otp = (credentials?.otpToken ?? "").replace(/[\s-]/g, "");
           if (!otp) throw new Error("OTP_REQUIRED");
 
@@ -200,6 +197,14 @@ export const authOptions: NextAuthOptions = {
           }
 
           if (!sah) {
+            // Jangan menutup form OTP sebelum pengguna bisa mengirim kode.
+            // Saat lock masih aktif, kode yang benar (TOTP atau recovery)
+            // tetap memulihkan sesi; kode salah tetap ditolak sampai lock habis.
+            const terkunci =
+              user.totpKunciSampai !== null &&
+              user.totpKunciSampai > new Date();
+            if (terkunci) throw new Error("OTP_TERKUNCI");
+
             const gagal = user.totpUpayaGagal + 1;
             await prisma.user.update({
               where: { id: user.id },

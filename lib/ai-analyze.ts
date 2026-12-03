@@ -81,8 +81,8 @@ export async function analisisRadar(
   const result = value as Record<string, unknown>;
   const allowedIds = new Set(sumber.map((item) => item.id));
   if (
-    typeof result.ringkasan !== "string" ||
-    typeof result.kajian !== "string" ||
+    typeof result.ringkasan !== "string" || !result.ringkasan.trim() ||
+    typeof result.kajian !== "string" || !result.kajian.trim() ||
     !Array.isArray(result.sumber) ||
     !Array.isArray(result.pola)
   ) {
@@ -120,6 +120,8 @@ export async function analisisRadar(
     const sourceIds = pattern.sumberIds.filter(
       (id): id is string => typeof id === "string" && allowedIds.has(id),
     );
+    // A pattern without at least two cited sources is not a cross-source finding.
+    if (sourceIds.length < 2 || pattern.jenis === "LONJAKAN_WAKTU") return [];
     return [{
       jenis: pattern.jenis as HasilAnalisisRadar["pola"][number]["jenis"],
       judul: pattern.judul.slice(0, 180),
@@ -127,13 +129,45 @@ export async function analisisRadar(
       confidence: Math.min(1, Math.max(0, pattern.confidence)),
       sumberIds: [...new Set(sourceIds)],
     }];
-  });
+  }).slice(0, 11);
+
+  // Time spikes are calculated from publication metadata, not guessed by the
+  // model. Require three dated sources in a 24-hour window before reporting one.
+  const datedSources = sumber
+    .filter((item): item is SumberUntukAnalisis & { tanggal: string } => Boolean(item.tanggal))
+    .map((item) => ({ ...item, waktu: new Date(item.tanggal).getTime() }))
+    .filter((item) => Number.isFinite(item.waktu))
+    .sort((a, b) => a.waktu - b.waktu);
+  let jendelaTerpadat: typeof datedSources = [];
+  for (let awal = 0, akhir = 0; awal < datedSources.length; awal += 1) {
+    while (
+      akhir < datedSources.length &&
+      datedSources[akhir].waktu - datedSources[awal].waktu <= 24 * 60 * 60 * 1000
+    ) akhir += 1;
+    if (akhir - awal > jendelaTerpadat.length) {
+      jendelaTerpadat = datedSources.slice(awal, akhir);
+    }
+  }
+  if (jendelaTerpadat.length >= 3) {
+    const formatWaktu = new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Jakarta",
+    });
+    patterns.push({
+      jenis: "LONJAKAN_WAKTU",
+      judul: "Konsentrasi publikasi dalam 24 jam",
+      deskripsi: `${jendelaTerpadat.length} dari ${datedSources.length} sumber bertanggal terbit dalam satu rentang 24 jam, antara ${formatWaktu.format(jendelaTerpadat[0].waktu)} dan ${formatWaktu.format(jendelaTerpadat[jendelaTerpadat.length - 1].waktu)}. Ini menunjukkan konsentrasi waktu publikasi saja, bukan koordinasi atau hubungan sebab-akibat.`,
+      confidence: Math.min(0.95, jendelaTerpadat.length / datedSources.length),
+      sumberIds: jendelaTerpadat.map((item) => item.id),
+    });
+  }
 
   return {
     ringkasan: result.ringkasan.slice(0, 2500),
     kajian: result.kajian.slice(0, 4000),
     sumber: summaries,
-    pola: patterns.slice(0, 12),
+    pola: patterns,
   };
 }
 
