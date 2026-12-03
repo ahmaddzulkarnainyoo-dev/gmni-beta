@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { SiteFooter } from "@/components/publik/SiteFooter";
 import { SiteHeader } from "@/components/publik/SiteHeader";
+import { TransisiHalamanPublik } from "@/components/publik/TransisiHalamanPublik";
 
 export default function PublikLayout({
   children,
@@ -9,17 +9,7 @@ export default function PublikLayout({
     <>
       <SiteHeader />
       <main id="konten" className="flex-1">
-        <AnimatePresence mode="popLayout">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            key={window.location.pathname}
-          >
-            {children}
-          </motion.div>
-        </AnimatePresence>
+        <TransisiHalamanPublik>{children}</TransisiHalamanPublik>
       </main>
       <SiteFooter />
     </>

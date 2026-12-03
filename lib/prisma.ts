@@ -20,18 +20,21 @@ function resolveRuntimeDatabaseUrl(databaseUrl: string | undefined) {
 
   if (
     !url.hostname.endsWith(".pooler.supabase.com") ||
-    url.port !== "5432"
+    (url.port !== "5432" && url.port !== "6543")
   ) {
     return databaseUrl;
   }
 
-  url.port = "6543";
+  if (url.port === "5432") url.port = "6543";
   url.searchParams.set("pgbouncer", "true");
-  url.searchParams.set("connection_limit", "1");
-  console.warn(
-    "[prisma] Supabase Session Pooler terdeteksi di Vercel; runtime dialihkan ke Transaction Pooler port 6543.",
-  );
-  return url.toString();
+  url.searchParams.set("connection_limit", "3");
+  const runtimeUrl = url.toString();
+  if (runtimeUrl !== databaseUrl) {
+    console.warn(
+      "[prisma] Supabase Transaction Pooler aktif di Vercel (connection_limit=3).",
+    );
+  }
+  return runtimeUrl;
 }
 
 const runtimeDatabaseUrl = resolveRuntimeDatabaseUrl(process.env.DATABASE_URL);
