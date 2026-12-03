@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 import { catatAktivitas, evaluasiBadgeKader, perbaruiStreak } from "@/lib/gamifikasi";
 import { lewatRateLimit } from "@/lib/rate-limit";
+import { ambilIdKaderTerblokir } from "@/lib/blokir";
 
 const PILIH_POSTINGAN = {
   id: true,
@@ -15,10 +16,18 @@ const PILIH_POSTINGAN = {
 
 export async function GET(request: Request) {
   const user = await getActiveSessionUser();
+  const idTerblokir = user ? await ambilIdKaderTerblokir(user.id) : [];
   const url = new URL(request.url);
   const take = Math.min(Math.max(Number(url.searchParams.get("take") ?? 20), 1), 50);
   const posts = await prisma.postinganKader.findMany({
-    where: { status: "TERBIT", penulis: { statusAkun: "AKTIF", OR: [{ profilTersembunyi: false }, ...(user ? [{ id: user.id }] : [])] } },
+    where: {
+      status: "TERBIT",
+      penulis: {
+        statusAkun: "AKTIF",
+        OR: [{ profilTersembunyi: false }, ...(user ? [{ id: user.id }] : [])],
+        id: { notIn: idTerblokir },
+      },
+    },
     orderBy: { createdAt: "desc" },
     take,
     select: PILIH_POSTINGAN,

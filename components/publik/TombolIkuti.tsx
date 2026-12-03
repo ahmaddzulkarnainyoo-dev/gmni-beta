@@ -11,10 +11,12 @@ export function TombolIkuti({
   username,
   awalMengikuti,
   login,
+  onFollowChange,
 }: {
   username: string;
   awalMengikuti: boolean;
   login: boolean;
+  onFollowChange?: (mengikuti: boolean) => void;
 }) {
   const [mengikuti, setMengikuti] = useState(awalMengikuti);
   const [memuat, setMemuat] = useState(false);
@@ -46,7 +48,9 @@ export function TombolIkuti({
         setEror(data?.error ?? "Gagal menyimpan perubahan.");
         return;
       }
-      setMengikuti(Boolean(data.mengikuti));
+      const statusBaru = Boolean(data.mengikuti);
+      setMengikuti(statusBaru);
+      onFollowChange?.(statusBaru);
     } catch {
       setEror("Tidak dapat menghubungi server.");
     } finally {

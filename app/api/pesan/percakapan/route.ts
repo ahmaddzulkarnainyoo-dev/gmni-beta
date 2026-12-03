@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 import { apakahStaf, cariPercakapanSatuLawanSatu } from "@/lib/dm";
+import { apakahSalingDiblokir } from "@/lib/blokir";
 
 /** GET /api/pesan/percakapan — daftar room aktif milikku (blueprint 8.5). */
 export async function GET(request: Request) {
@@ -40,6 +41,9 @@ export async function GET(request: Request) {
       },
     });
     if (!target || target.statusAkun !== "AKTIF" || (!staf && target.profilTersembunyi)) {
+      return NextResponse.json({ percakapanId: null, lawan: null });
+    }
+    if (await apakahSalingDiblokir(user.id, target.id)) {
       return NextResponse.json({ percakapanId: null, lawan: null });
     }
     const percakapanId = await cariPercakapanSatuLawanSatu(user.id, target.id);
@@ -126,6 +130,7 @@ export async function GET(request: Request) {
         lawan,
         pesanTerakhir: terakhir,
         belumDibaca,
+        diblokir: lawan ? await apakahSalingDiblokir(user.id, lawan.id) : false,
       };
     }),
   );

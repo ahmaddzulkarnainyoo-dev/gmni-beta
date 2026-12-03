@@ -17,6 +17,9 @@ export async function PATCH(request: Request) {
     komisariat?: unknown;
     profilTersembunyi?: unknown;
     fotoProfil?: unknown;
+    fokusIsuIds?: unknown;
+    fokusIsuPublik?: unknown;
+    terimaDigestKomunitas?: unknown;
   } | null;
   if (!body) {
     return NextResponse.json({ error: "Payload tidak valid." }, { status: 400 });
@@ -30,7 +33,10 @@ export async function PATCH(request: Request) {
     komisariat?: string | null;
     profilTersembunyi?: boolean;
     fotoProfil?: string | null;
+    fokusIsuPublik?: boolean;
+    terimaDigestKomunitas?: boolean;
   } = {};
+  let fokusIsuIds: string[] | undefined;
 
   const teks = (nilai: unknown, label: string, min: number, max: number) => {
     if (typeof nilai !== "string") throw new Error(`${label} tidak valid.`);
@@ -48,11 +54,50 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Profil tidak valid." }, { status: 400 });
   }
 
+  if (body.fokusIsuIds !== undefined) {
+    if (!Array.isArray(body.fokusIsuIds) || body.fokusIsuIds.length > 5) {
+      return NextResponse.json({ error: "Pilih maksimal lima topik yang valid." }, { status: 400 });
+    }
+    const ids = body.fokusIsuIds.filter((id): id is string => typeof id === "string");
+    if (
+      ids.length !== body.fokusIsuIds.length ||
+      ids.some((id) => !id.trim()) ||
+      new Set(ids.map((id) => id.trim())).size !== ids.length
+    ) {
+      return NextResponse.json({ error: "Pilih maksimal lima topik yang valid." }, { status: 400 });
+    }
+    fokusIsuIds = ids.map((id) => id.trim());
+    if (fokusIsuIds.length > 0) {
+      const jumlahTagValid = await prisma.tag.count({
+        where: { id: { in: fokusIsuIds } },
+      });
+      if (jumlahTagValid !== fokusIsuIds.length) {
+        return NextResponse.json({ error: "Salah satu topik yang dipilih tidak tersedia." }, { status: 400 });
+      }
+    }
+  }
+
+  if (body.fokusIsuPublik !== undefined) {
+    if (typeof body.fokusIsuPublik !== "boolean" || fokusIsuIds === undefined) {
+      return NextResponse.json({ error: "Pengaturan tampilan topik tidak valid." }, { status: 400 });
+    }
+    data.fokusIsuPublik = body.fokusIsuPublik && fokusIsuIds.length > 0;
+  } else if (fokusIsuIds?.length === 0) {
+    data.fokusIsuPublik = false;
+  }
+
   if (body.profilTersembunyi !== undefined) {
     if (typeof body.profilTersembunyi !== "boolean") {
       return NextResponse.json({ error: "Nilai pengaturan tidak valid." }, { status: 400 });
     }
     data.profilTersembunyi = body.profilTersembunyi;
+  }
+
+  if (body.terimaDigestKomunitas !== undefined) {
+    if (typeof body.terimaDigestKomunitas !== "boolean") {
+      return NextResponse.json({ error: "Preferensi digest komunitas tidak valid." }, { status: 400 });
+    }
+    data.terimaDigestKomunitas = body.terimaDigestKomunitas;
   }
 
   if (body.fotoProfil !== undefined) {
@@ -82,7 +127,7 @@ export async function PATCH(request: Request) {
     }
   }
 
-  if (Object.keys(data).length === 0) {
+  if (Object.keys(data).length === 0 && fokusIsuIds === undefined) {
     return NextResponse.json(
       { error: "Tidak ada pengaturan yang dikirim." },
       { status: 400 },
@@ -91,7 +136,19 @@ export async function PATCH(request: Request) {
 
   const hasil = await prisma.user.update({
     where: { id: user.id },
-    data,
+    data: {
+      ...data,
+      ...(fokusIsuIds !== undefined
+        ? {
+            fokusIsu: {
+              deleteMany: {},
+              create: fokusIsuIds.map((tagId) => ({
+                tag: { connect: { id: tagId } },
+              })),
+            },
+          }
+        : {}),
+    },
     select: { namaLengkap: true, bio: true, daerahAsal: true, cabangDpc: true, komisariat: true },
   });
 

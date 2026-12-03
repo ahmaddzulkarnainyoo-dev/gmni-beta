@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
+import { ambilIdKaderTerblokir } from "@/lib/blokir";
 
 /** GET /api/pesan/cari?q= — cari kader untuk memulai percakapan baru. */
 export async function GET(request: Request) {
@@ -25,10 +26,11 @@ export async function GET(request: Request) {
   }
 
   const staf = user.permissions.includes("komentar.moderasi");
+  const idDikecualikan = [user.id, ...(await ambilIdKaderTerblokir(user.id))];
 
   const kader = await prisma.user.findMany({
     where: {
-      id: { not: user.id },
+      id: { notIn: idDikecualikan },
       statusAkun: "AKTIF",
       // Non-staf tidak melihat kader yang menyembunyikan profil (Fase 2→3).
       ...(staf ? {} : { profilTersembunyi: false }),

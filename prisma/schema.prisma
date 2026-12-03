@@ -107,6 +107,11 @@ enum StatusIklan {
   DIARSIPKAN /// ditarik dari tayang tanpa dihapus
 }
 
+enum StatusAcaraKomunitas {
+  TERJADWAL
+  DIBATALKAN
+}
+
 /// Lokasi slot iklan non-intrusif di layout publik (Fase 4.1).
 enum LokasiSlotIklan {
   HEADER /// bar tipis di bawah navigasi utama
@@ -188,6 +193,8 @@ model User {
   cabangKomisariat     String? /// LEGACY: gabungan cabang/komisariat (form lama) — jangan diisi baru
   cabangDpc            String? /// DPC — cabang kota/kabupaten (form pendaftaran baru, dipisah dari komisariat)
   komisariat           String? /// Komisariat — kampus/sekolah/fakultas (form pendaftaran baru)
+  fokusIsuPublik       Boolean    @default(false)
+  terimaDigestKomunitas Boolean   @default(true)
   roleId               String
   role                 Role       @relation(fields: [roleId], references: [id])
   statusAkun           StatusAkun @default(AKTIF)
@@ -242,6 +249,9 @@ model User {
   pemulihanDibuat           TokenPemulihan[]      @relation("PemulihanDibuatOleh")
   mengikuti                 Follower[]            @relation("RelasiFollowPengikut")
   pengikut                  Follower[]            @relation("RelasiFollowDiikuti")
+  pemblokiranDibuat         BlokirKader[]          @relation("KaderPemblokir")
+  pemblokiranDiterima       BlokirKader[]          @relation("KaderDiblokir")
+  fokusIsu                  FokusIsuKader[]
   notifikasi                Notifikasi[]          @relation("NotifikasiUser")
   bookmark                  Bookmark[]
   aiApiKey                  AiApiKey?
@@ -249,6 +259,16 @@ model User {
   postinganKader            PostinganKader[]       @relation("PostinganKaderPenulis")
   reaksiPostingan           ReaksiPostingan[]
   komentarPostingan         KomentarPostingan[]
+  ruangDibuat               RuangKomunitas[]      @relation("RuangDibuatOleh")
+  ruangDikelola             RuangKomunitas[]      @relation("RuangModerator")
+  keanggotaanRuang          KeanggotaanRuang[]
+  pengumumanRuangDibuat     PengumumanRuang[]
+  acaraKomunitasDibuat      AcaraKomunitas[]      @relation("AcaraKomunitasDibuatOleh")
+  rsvpAcaraKomunitas        RsvpAcaraKomunitas[]
+  jajakPendapatDibuat       JajakPendapatKomunitas[] @relation("JajakPendapatKomunitasDibuatOleh")
+  suaraJajakPendapat        SuaraJajakPendapat[]
+  promptKomunitasDibuat     PromptKomunitas[] @relation("PromptKomunitasDibuatOleh")
+  responsPromptKomunitas    ResponsPromptKomunitas[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -325,6 +345,8 @@ model Tag {
   nama    String
   slug    String       @unique
   artikel ArtikelTag[]
+  kader   FokusIsuKader[]
+  ruang   RuangKomunitas?
 }
 
 /// Pivot many-to-many Artikel ↔ Tag (blueprint 7.3: tag[]).
@@ -335,6 +357,170 @@ model ArtikelTag {
   tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([artikelId, tagId])
+}
+
+/// Topik yang dipilih kader untuk rekomendasi; profil publikasi dikontrol terpisah.
+model FokusIsuKader {
+  userId String
+  tagId  String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tagId])
+  @@index([tagId, userId])
+}
+
+/// Ruang komunitas isu dikelola; belum menjadi kanal chat atau DM grup.
+model RuangKomunitas {
+  id           String   @id @default(cuid())
+  nama         String
+  deskripsi    String   @db.Text
+  aturan       String   @db.Text
+  aktif        Boolean  @default(true)
+  tagId        String   @unique
+  tag          Tag      @relation(fields: [tagId], references: [id], onDelete: Restrict)
+  moderatorId  String
+  moderator    User     @relation("RuangModerator", fields: [moderatorId], references: [id], onDelete: Restrict)
+  dibuatOlehId String
+  dibuatOleh   User     @relation("RuangDibuatOleh", fields: [dibuatOlehId], references: [id], onDelete: Restrict)
+  anggota      KeanggotaanRuang[]
+  acara        AcaraKomunitas[]
+  pengumuman   PengumumanRuang?
+  jajakPendapat JajakPendapatKomunitas[]
+  prompt        PromptKomunitas[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([aktif, nama])
+  @@index([moderatorId])
+}
+
+/// Keanggotaan bersifat sukarela dan tidak menampilkan daftar anggota secara publik.
+model KeanggotaanRuang {
+  ruangId  String
+  userId   String
+  ruang    RuangKomunitas @relation(fields: [ruangId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime       @default(now())
+
+  @@id([ruangId, userId])
+  @@index([userId, joinedAt])
+}
+
+model PengumumanRuang {
+  id           String         @id @default(cuid())
+  ruangId      String         @unique
+  ruang        RuangKomunitas @relation(fields: [ruangId], references: [id], onDelete: Cascade)
+  judul        String         @db.VarChar(100)
+  isi          String         @db.Text
+  tautanUrl    String?        @db.VarChar(500)
+  aktif        Boolean        @default(true)
+  dibuatOlehId String
+  dibuatOleh   User           @relation(fields: [dibuatOlehId], references: [id], onDelete: Restrict)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model JajakPendapatKomunitas {
+  id           String                  @id @default(cuid())
+  ruangId      String
+  ruang        RuangKomunitas          @relation(fields: [ruangId], references: [id], onDelete: Cascade)
+  pertanyaan   String                  @db.VarChar(180)
+  tutupAt      DateTime
+  dibuatOlehId String
+  dibuatOleh   User                    @relation("JajakPendapatKomunitasDibuatOleh", fields: [dibuatOlehId], references: [id], onDelete: Restrict)
+  pilihan      PilihanJajakPendapat[]
+  suara        SuaraJajakPendapat[]
+  createdAt    DateTime                @default(now())
+
+  @@index([ruangId, createdAt])
+  @@index([tutupAt])
+}
+
+model PilihanJajakPendapat {
+  id              String                  @id @default(cuid())
+  jajakPendapatId String
+  jajakPendapat   JajakPendapatKomunitas  @relation(fields: [jajakPendapatId], references: [id], onDelete: Cascade)
+  teks            String                  @db.VarChar(80)
+  urutan          Int
+  suara           SuaraJajakPendapat[]
+
+  @@unique([id, jajakPendapatId])
+  @@unique([jajakPendapatId, urutan])
+}
+
+model SuaraJajakPendapat {
+  jajakPendapatId String
+  pilihanId       String
+  userId          String
+  jajakPendapat   JajakPendapatKomunitas @relation(fields: [jajakPendapatId], references: [id], onDelete: Cascade)
+  pilihan         PilihanJajakPendapat   @relation(fields: [pilihanId, jajakPendapatId], references: [id, jajakPendapatId], onDelete: Cascade)
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime               @default(now())
+
+  @@id([jajakPendapatId, userId])
+  @@index([jajakPendapatId, pilihanId])
+}
+
+model PromptKomunitas {
+  id           String                  @id @default(cuid())
+  ruangId      String
+  ruang        RuangKomunitas          @relation(fields: [ruangId], references: [id], onDelete: Cascade)
+  pertanyaan   String                  @db.VarChar(240)
+  tutupAt      DateTime
+  dibuatOlehId String
+  dibuatOleh   User                    @relation("PromptKomunitasDibuatOleh", fields: [dibuatOlehId], references: [id], onDelete: Restrict)
+  respons      ResponsPromptKomunitas[]
+  createdAt    DateTime                @default(now())
+
+  @@index([ruangId, createdAt])
+  @@index([tutupAt])
+}
+
+model ResponsPromptKomunitas {
+  promptId  String
+  userId    String
+  prompt    PromptKomunitas @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isi       String          @db.VarChar(1000)
+  status    StatusKomentar  @default(TAMPIL)
+  jumlahLaporan Int         @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@id([promptId, userId])
+  @@index([promptId, createdAt])
+  @@index([status, jumlahLaporan])
+}
+
+model AcaraKomunitas {
+  id            String                 @id @default(cuid())
+  ruangId       String
+  ruang         RuangKomunitas         @relation(fields: [ruangId], references: [id], onDelete: Cascade)
+  judul         String
+  deskripsi     String                 @db.Text
+  lokasi        String?
+  mulaiAt       DateTime
+  selesaiAt     DateTime
+  status        StatusAcaraKomunitas   @default(TERJADWAL)
+  dibuatOlehId  String
+  dibuatOleh    User                   @relation("AcaraKomunitasDibuatOleh", fields: [dibuatOlehId], references: [id], onDelete: Restrict)
+  rsvp          RsvpAcaraKomunitas[]
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([ruangId, status, mulaiAt])
+}
+
+model RsvpAcaraKomunitas {
+  acaraId   String
+  userId    String
+  acara     AcaraKomunitas @relation(fields: [acaraId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([acaraId, userId])
+  @@index([userId, createdAt])
 }
 
 // ============================================================
@@ -927,6 +1113,22 @@ model Follower {
 }
 
 // ============================================================
+// BLOKIR — kontrol keselamatan interaksi antar-kader.
+// ============================================================
+
+model BlokirKader {
+  id           String   @id @default(cuid())
+  pemblokirId  String
+  pemblokir    User     @relation("KaderPemblokir", fields: [pemblokirId], references: [id], onDelete: Cascade)
+  diblokirId   String
+  diblokir     User     @relation("KaderDiblokir", fields: [diblokirId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([pemblokirId, diblokirId])
+  @@index([diblokirId])
+}
+
+// ============================================================
 // NOTIFIKASI — pesan in-app kader (pengingat pasif, rekap, dsb.)
 // Dibuat oleh cron terjadwal; halaman /dasbor/notifikasi membacanya.
 // ============================================================
@@ -940,6 +1142,7 @@ model Notifikasi {
   tipe      TipeNotifikasi @default(INFO)
   dibaca    Boolean        @default(false)
   tautan    String? /// deep-link tujuan saat item diklik (mis. /dasbor/pesan)
+  kunciIdempotensi String? @unique
   createdAt DateTime       @default(now())
 
   @@index([userId, dibaca])
@@ -1024,10 +1227,14 @@ model KomentarPostingan {
   isi         String         @db.Text
   status      StatusKomentar @default(TAMPIL)
   jumlahLaporan Int           @default(0)
-  createdAt   DateTime       @default(now())
+  parentId      String?
+  parent        KomentarPostingan?  @relation("BalasanKomentar", fields: [parentId], references: [id], onDelete: Cascade)
+  balasan       KomentarPostingan[] @relation("BalasanKomentar")
+  createdAt     DateTime             @default(now())
 
   @@index([postinganId, createdAt])
   @@index([penulisId])
+  @@index([parentId, createdAt])
 }
 
 /// API key AI kader; ciphertext AES-GCM only, never returned to clients.

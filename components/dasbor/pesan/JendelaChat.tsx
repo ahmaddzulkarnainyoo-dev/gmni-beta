@@ -46,6 +46,7 @@ function fmtJam(iso: string): string {
 export function JendelaChat({
   percakapanId,
   lawan,
+  diblokir = false,
   pesan: pesanMentah,
   userId,
   memuat,
@@ -57,6 +58,7 @@ export function JendelaChat({
 }: {
   percakapanId: string | null;
   lawan: LawanBicara;
+  diblokir?: boolean;
   pesan: PesanItem[];
   userId: string;
   memuat: boolean;
@@ -206,6 +208,11 @@ export function JendelaChat({
         </div>
       </header>
 
+      {diblokir && (
+        <p role="status" className="border-b-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm font-semibold text-gmnimerah-700">
+          Pesan baru dinonaktifkan karena interaksi dibatasi oleh pengaturan blokir. Riwayat lama tetap dapat dibaca.
+        </p>
+      )}
       <div className="flex max-h-[52vh] min-h-[280px] flex-1 flex-col gap-2 overflow-y-auto bg-kertas-100 p-4">
         {eror ? (
           <p
@@ -266,6 +273,7 @@ export function JendelaChat({
         percakapanId={percakapanId}
         userId={userId}
         onTerkirim={onTerkirim}
+        nonaktif={diblokir}
         modeTemp={percakapanId === "baru"}
         kunciAes={kunciAes}
       />

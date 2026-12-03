@@ -11,6 +11,7 @@ import { TombolKeluar } from "@/components/ui/TombolKeluar";
 const MENU_DASBOR: Array<{ label: string; href: string }> = [
   { label: "Ringkasan", href: "/dasbor" },
   { label: "Suara Kader", href: "/dasbor/feed" },
+  { label: "Komunitas Isu", href: "/dasbor/komunitas" },
   { label: "Iuran Kas", href: "/dasbor/kas" },
   { label: "Tulis Artikel", href: "/dasbor/tulis" },
   { label: "Tulisan Saya", href: "/dasbor/tulisan-saya" },
@@ -54,9 +55,14 @@ export default async function DasborLayout({
     0,
   );
   const menu: ItemMenuDasbor[] = MENU_DASBOR
+    .filter(
+      (item) =>
+        item.href !== "/dasbor/komunitas" ||
+        user.permissions.includes("artikel.buat"),
+    )
     .map((m) =>
-    m.href === "/dasbor/notifikasi" ? { ...m, lencana: belumDibaca } : m,
-  );
+      m.href === "/dasbor/notifikasi" ? { ...m, lencana: belumDibaca } : m,
+    );
 
   return (
     <div className="flex min-h-screen flex-col">

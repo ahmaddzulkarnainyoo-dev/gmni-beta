@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
     "info-marhaen-dev-secret";
   const token = await getToken({ req: request, secret });
 
-  // /admin/* — wajib login + role Super Admin / Editor.
+  // /admin/* — wajib login + role admin atau permission admin yang spesifik.
   if (pathname.startsWith("/admin")) {
     if (!token) {
       const url = new URL("/login", request.url);
@@ -25,7 +25,14 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(url);
     }
     const roleNama = token.roleNama as string | undefined;
-    if (!bolehMasukAdmin(roleNama)) {
+    const permissions = Array.isArray(token.permissions)
+      ? (token.permissions as string[])
+      : [];
+    if (
+      !bolehMasukAdmin(roleNama) &&
+      !permissions.includes("kas.kelola") &&
+      !permissions.includes("komunitas.kelola")
+    ) {
       return NextResponse.redirect(new URL("/", request.url));
     }
   }

@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { amanAsync } from "@/lib/kueri-aman";
+import { getActiveSessionUser } from "@/lib/session";
+import { ambilIdKaderTerblokir } from "@/lib/blokir";
 
 const BATAS = 30;
 
 /** GET /api/cari/akun?q= — cari akun kader untuk halaman hasil pencarian. */
 export async function GET(request: Request) {
+  const user = await getActiveSessionUser();
+  const idDikecualikan = user
+    ? [user.id, ...(await ambilIdKaderTerblokir(user.id))]
+    : [];
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") ?? "").trim();
   if (q.length < 2) {
@@ -19,6 +25,7 @@ export async function GET(request: Request) {
           where: {
             statusAkun: "AKTIF",
             profilTersembunyi: false,
+            ...(user ? { id: { notIn: idDikecualikan } } : {}),
             OR: [
               { namaLengkap: { contains: q, mode: "insensitive" } },
               { username: { contains: q, mode: "insensitive" } },
@@ -46,6 +53,7 @@ export async function GET(request: Request) {
           where: {
             statusAkun: "AKTIF",
             profilTersembunyi: false,
+            ...(user ? { id: { notIn: idDikecualikan } } : {}),
             OR: [
               { namaLengkap: { contains: q, mode: "insensitive" } },
               { username: { contains: q, mode: "insensitive" } },

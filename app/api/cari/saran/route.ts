@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getActiveSessionUser } from "@/lib/session";
+import { ambilIdKaderTerblokir } from "@/lib/blokir";
 
 export type SaranCari =
   | { tipe: "artikel"; label: string; sub: string; href: string }
@@ -37,6 +39,10 @@ export async function GET(request: Request) {
   }
 
   try {
+    const user = await getActiveSessionUser();
+    const idDikecualikan = user
+      ? [user.id, ...(await ambilIdKaderTerblokir(user.id))]
+      : [];
     const [artikel, kategori, tag, akun] = await Promise.all([
       prisma.artikel.findMany({
         where: { status: "TERBIT", judul: { contains: q, mode: "insensitive" } },
@@ -64,6 +70,7 @@ export async function GET(request: Request) {
         where: {
           statusAkun: "AKTIF",
           profilTersembunyi: false,
+          ...(user ? { id: { notIn: idDikecualikan } } : {}),
           OR: [
             { namaLengkap: { contains: q, mode: "insensitive" } },
             { username: { contains: q, mode: "insensitive" } },

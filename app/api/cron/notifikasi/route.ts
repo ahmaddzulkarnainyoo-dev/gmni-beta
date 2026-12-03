@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { kirimEmailResend } from "@/lib/email";
+import { validasiAksesCron } from "@/lib/cron-auth";
 
 /**
  * GET /api/cron/notifikasi — pengingat kader pasif (Sub-fase 4.3).
- * Dijadwalkan via Vercel Cron (vercel.json, Senin 06:00) atau scheduler
- * eksternal. Gate: header `x-cron-secret` / `?secret=` harus sama dengan
- * env CRON_SECRET (tanpa secret → 403).
+ * Dijalankan scheduler eksternal. Gate menerima Bearer token Vercel atau
+ * header x-cron-secret yang sama dengan env CRON_SECRET (tanpa secret → 403).
  *
  * Aturan pemicu: kader AKTIF yang belum aktif >= 14 hari DAN tidak punya
  * kegiatan poin dalam 7 hari terakhir → dapat Notifikasi PERINGATAN in-app
@@ -18,11 +18,7 @@ const AMBANG_HARI_KEGIATAN = 7;
 const JEDA_ANTAR_PENGINGAT_MS = 14 * 24 * 60 * 60 * 1000;
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const secretDiberikan =
-    request.headers.get("x-cron-secret") ?? url.searchParams.get("secret") ?? "";
-  const secretBenar = process.env.CRON_SECRET ?? "";
-  if (!secretBenar || secretDiberikan !== secretBenar) {
+  if (!validasiAksesCron(request)) {
     return NextResponse.json({ error: "Akses cron ditolak." }, { status: 403 });
   }
 

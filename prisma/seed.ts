@@ -45,6 +45,7 @@ const PERMISSIONS: Array<{ kode: string; deskripsi: string }> = [
   { kode: "audit_log.lihat", deskripsi: "Melihat jejak audit" },
   { kode: "monetisasi.kelola", deskripsi: "Mengelola slot iklan & donasi" },
   { kode: "kas.kelola", deskripsi: "Mengelola dan memverifikasi iuran kas kader" },
+  { kode: "komunitas.kelola", deskripsi: "Mengelola ruang komunitas dan moderator" },
   { kode: "radar.gunakan", deskripsi: "Menggunakan Radar Narasi dan Pola Kampanye" },
   {
     kode: "wilayah.kelola_kanal_daerah",
@@ -73,6 +74,7 @@ const KODE_EDITOR = [
   "laporan.tinjau",
   "audit_log.lihat",
   "monetisasi.kelola",
+  "komunitas.kelola",
   "radar.gunakan",
 ];
 const KODE_KONTRIBUTOR = [

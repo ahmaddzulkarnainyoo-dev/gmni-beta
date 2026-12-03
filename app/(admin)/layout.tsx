@@ -20,6 +20,7 @@ const MENU_ADMIN: Array<{
       { label: "Kelola Artikel", href: "/admin/artikel" },
       { label: "Kategori", href: "/admin/kategori" },
       { label: "Tag", href: "/admin/tag" },
+      { label: "Ruang Komunitas", href: "/admin/komunitas" },
       { label: "Moderasi Komentar", href: "/admin/komentar" },
       { label: "Laporan", href: "/admin/laporan" },
       { label: "Kelola Leaderboard", href: "/admin/leaderboard" },
@@ -53,8 +54,9 @@ export default async function AdminLayout({
   const user = await requireAuthUser();
   const isAdmin = user.roleNama === "Super Admin" || user.roleNama === "Editor";
   const punyaAksesKas = user.permissions.includes("kas.kelola");
-  if (!isAdmin && !punyaAksesKas) redirect("/");
-  if (isAdmin) {
+  const punyaAksesKomunitas = user.permissions.includes("komunitas.kelola");
+  if (!isAdmin && !punyaAksesKas && !punyaAksesKomunitas) redirect("/");
+  if (isAdmin || punyaAksesKomunitas) {
     const keamanan = await prisma.user.findUnique({
       where: { id: user.id },
       select: { is2FAEnabled: true },
@@ -65,17 +67,22 @@ export default async function AdminLayout({
     ? MENU_ADMIN.map((kelompok) => ({
         ...kelompok,
         item: kelompok.item.filter(
-          (item) => item.href !== "/admin/kas" || punyaAksesKas,
+          (item) =>
+            (item.href !== "/admin/kas" || punyaAksesKas) &&
+            (item.href !== "/admin/komunitas" || punyaAksesKomunitas),
         ),
       })).filter((kelompok) => kelompok.item.length > 0)
     : [
+        ...(punyaAksesKomunitas
+          ? [{ grup: "Organisasi", item: MENU_ADMIN.flatMap((kelompok) => kelompok.item).filter((item) => item.href === "/admin/komunitas") }]
+          : []),
         {
           grup: "Keuangan",
           item: MENU_ADMIN.flatMap((kelompok) => kelompok.item).filter(
-            (item) => item.href === "/admin/kas",
+            (item) => item.href === "/admin/kas" && punyaAksesKas,
           ),
         },
-      ];
+      ].filter((kelompok) => kelompok.item.length > 0);
 
   return (
     <div className="flex min-h-screen flex-col">

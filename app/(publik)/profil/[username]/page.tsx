@@ -8,6 +8,8 @@ import { LABEL_BADGE, evaluasiBadgeKader, ambilKatalogBadge } from "@/lib/gamifi
 import { KartuArtikel } from "@/components/ui/KartuArtikel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { TombolIkuti } from "@/components/publik/TombolIkuti";
+import { TombolBlokir } from "@/components/publik/TombolBlokir";
+import { apakahSalingDiblokir } from "@/lib/blokir";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,9 @@ export async function generateMetadata({
   // Jangan bocorkan nama/bio lewat metadata bila profil terkunci;
   // pemilik & staf moderasi tetap melihat penuh.
   const sesi = await getSessionUser();
+  if (sesi && sesi.id !== profil.id && await apakahSalingDiblokir(sesi.id, profil.id)) {
+    return { title: "Profil Tidak Tersedia" };
+  }
   const boleh =
     !profil.profilTersembunyi ||
     sesi?.id === profil.id ||
@@ -61,12 +66,39 @@ export default async function HalamanProfil({
 
   const profil = await prisma.user.findUnique({
     where: { username },
-    include: { role: { select: { nama: true } } },
+    include: {
+      role: { select: { nama: true } },
+      fokusIsu: { select: { tag: { select: { id: true, nama: true } } } },
+    },
   });
   if (!profil || profil.statusAkun !== "AKTIF") notFound();
 
   const sesi = await getSessionUser();
   const pemilik = sesi?.id === profil.id;
+  const dibatasiBlokir = Boolean(
+    sesi && !pemilik && await apakahSalingDiblokir(sesi.id, profil.id),
+  );
+  if (dibatasiBlokir) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10 md:py-14">
+        <KickerLabel>Privasi Kader</KickerLabel>
+        <section className="mt-6 border-2 border-hitam-900 bg-white p-8 text-center md:p-12">
+          <h1 className="font-serif text-2xl font-extrabold text-hitam-900">
+            Profil Tidak Tersedia
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-hitam-500">
+            Profil ini tidak tersedia bagi akunmu. Kamu dapat mengelola daftar blokir dari pengaturan.
+          </p>
+          <Link
+            href="/dasbor/pengaturan"
+            className="mt-5 inline-block border-2 border-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white"
+          >
+            Buka pengaturan privasi
+          </Link>
+        </section>
+      </div>
+    );
+  }
   const bisaDm =
     !!sesi &&
     sesi.id !== profil.id &&
@@ -218,6 +250,23 @@ export default async function HalamanProfil({
                 .join(" · ")}
             </p>
           )}
+          {profil.fokusIsuPublik && profil.fokusIsu.length > 0 && (
+            <div className="mt-3">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">
+                Fokus isu
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2" aria-label="Fokus isu kader">
+                {profil.fokusIsu.map(({ tag }) => (
+                  <li
+                    key={tag.id}
+                    className="border border-hitam-300 bg-kertas-100 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-700"
+                  >
+                    {tag.nama}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {profil.bio ? (
             <p className="mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-hitam-600">
               {profil.bio}
@@ -243,6 +292,12 @@ export default async function HalamanProfil({
               username={profil.username}
               awalMengikuti={Boolean(sudahMengikuti)}
               login={Boolean(sesi)}
+            />
+          )}
+          {sesi && !pemilik && (
+            <TombolBlokir
+              username={profil.username}
+              namaLengkap={profil.namaLengkap}
             />
           )}
           <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-hitam-400">

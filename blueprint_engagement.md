@@ -140,6 +140,8 @@ Alur minimum:
 
 Success state harus menunjukkan tindakan berikutnya, bukan hanya pesan “akun berhasil dibuat”.
 
+Checklist dashboard tetap non-blocking: melengkapi bio, mengikuti minimal tiga kader, dan membuat suara pertama. Fokus isu dapat dipilih terpisah dari Pengaturan dengan maksimal lima tag editorial; pilihan dipakai untuk rekomendasi kader, privat secara default, dan hanya tampil di profil jika kader mengizinkan. Fokus isu bukan syarat menyelesaikan checklist.
+
 ### 6.2 Profil kader
 
 Profil adalah identitas digital kader, bukan CV kosong. Minimal menampilkan:
@@ -183,6 +185,10 @@ Feed awal harus dapat dijelaskan, bukan black box. Urutan MVP:
 
 Hindari ranking berbasis engagement semata karena dapat mengangkat kontroversi, spam, atau brigading. Sediakan tab “Mengikuti” dan “Terbaru” agar pengguna memiliki kontrol.
 
+Feed menyediakan tab “Mengikuti” dan “Terbaru” untuk posting Suara Kader, serta menggabungkan artikel terbit, prompt aktif, dan agenda mendatang dalam urutan waktu. Prompt dan agenda hanya ditampilkan kepada anggota ruang terkait; agenda dibatasi ke 30 hari mendatang. Nama penulis artikel mengikuti aturan byline yang menjaga anonimitas.
+
+Saran awal kader menggunakan fokus isu yang dipilih pengguna untuk memprioritaskan profil yang secara sukarela menampilkan topik serupa. Jika tidak ada kecocokan, saran dilengkapi kader aktif terbaru; topik privat pengguna lain tidak dipakai untuk rekomendasi.
+
 ### 6.5 Ruang komunitas
 
 Group chat tidak boleh dimodelkan sebagai DM dengan anggota tambahan. DM saat ini adalah percakapan 1-on-1 dan memiliki kebutuhan E2EE sendiri. Ruang komunitas harus memiliki model, izin, moderator, retensi, dan desain enkripsi yang jelas.
@@ -199,6 +205,18 @@ Setiap ruang minimal memiliki:
 - indikator aktivitas terakhir.
 
 Mulai dari sedikit ruang yang benar-benar memiliki pengelola. Jangan membuat ratusan ruang kosong secara otomatis.
+
+Implementasi awal menyediakan ruang isu yang dibuat pengelola, memakai tag editorial sebagai konteks, serta keanggotaan sukarela untuk kader aktif. Daftar anggota tidak dipublikasikan; hanya jumlah anggota yang ditampilkan. Pengelola dapat menyematkan satu pengumuman teks yang diaudit. Ruang belum menyediakan postingan bebas, chat, atau pesan; fitur itu menunggu rancangan moderasi, retensi, dan enkripsi yang terpisah dari DM E2EE.
+
+Agenda event per ruang dapat dibuat moderator atau pengelola komunitas. Hanya anggota ruang yang dapat melihat agenda dan RSVP; yang ditampilkan hanya jumlah peserta, bukan identitasnya. RSVP tidak dibatasi kapasitas pada tahap ini, dapat dibatalkan oleh kader, dan acara mendatang dapat dibatalkan moderator dengan jejak audit. Waktu ditampilkan dalam WIB. Acara tidak menggantikan fitur chat ruang.
+
+Pengumuman sematan dapat dibuat, diedit, disematkan kembali, atau dilepas oleh moderator/pengelola; tautan opsional dibatasi ke HTTP(S). Pengumuman hanya tampil pada halaman ruang yang hanya bisa diakses anggota dan pengelola.
+
+Digest komunitas berjalan setiap Senin pukul 16.00 WIB melalui Vercel Cron dan hanya membuat satu notifikasi in-app bila ada acara mendatang dalam 7 hari atau pengumuman yang diperbarui pada minggu sebelumnya. Digest tidak dikirim lewat email, dapat dimatikan per akun, dan memakai kunci idempotensi agar retry cron tidak menggandakan pesan.
+
+Polling ruang tersedia untuk mengumpulkan satu pilihan dari setiap anggota aktif. Moderator atau pengelola dapat membuat polling dengan 2–6 pilihan; polling otomatis ditutup setelah 7 hari, anggota dapat mengubah suara sebelum ditutup, dan hasil agregat baru terlihat setelah memilih atau polling ditutup. Identitas pemilih tidak ditampilkan.
+
+Prompt komunitas diterbitkan manual oleh moderator/pengelola, satu prompt per ruang setiap 7 hari, dan aktif selama 7 hari. Anggota aktif dapat mengirim satu respons 3–1.000 karakter dan mengeditnya sampai prompt ditutup. Respons hanya dapat dilihat anggota/pengelola ruang; riwayat prompt dan respons tetap tersedia pada halaman ruang. Anggota dapat menghapus respons sendiri, memblokir akun tetap menyembunyikan responsnya, dan respons dapat dilaporkan serta disembunyikan moderator dengan jejak audit.
 
 ## 7. Data, API, dan arsitektur
 
@@ -230,6 +248,10 @@ Setiap endpoint wajib:
 
 Untuk operasi reaction, gunakan unique constraint per pengguna dan konten agar klik berulang tidak menggandakan data. Untuk feed, gunakan pagination atau cursor saat volume mulai bertambah.
 
+Diskusi Suara Kader mendukung balasan satu tingkat pada komentar. Balasan selalu terkait pada komentar utama, ditampilkan berkelompok, dan tidak dapat dibuat untuk komentar tersembunyi atau komentar dari postingan lain. Penulis komentar utama dan pemilik postingan menerima notifikasi balasan, kecuali mereka adalah penulis balasan itu sendiri.
+
+Notifikasi in-app tahap awal mencakup follow, komentar, dan apresiasi pada Suara Kader; aksi milik sendiri dan pembatalan follow/apresiasi tidak mengirim notifikasi. Pengiriman email, WhatsApp, preferensi kanal, serta notifikasi untuk artikel masih di luar batch ini.
+
 ## 8. Gamifikasi dan moderasi
 
 ### 8.1 Gamifikasi
@@ -257,6 +279,10 @@ Setiap fitur sosial wajib memiliki:
 - aturan banding atau pemulihan bila konten keliru diturunkan.
 
 Jangan menambahkan fitur viral sebelum jalur moderasi minimum tersedia.
+
+Blokir kader tahap awal tersedia dari profil publik dan Pengaturan. Blokir dua arah menyembunyikan profil, posting, komentar, dan saran akun satu sama lain; menghentikan follow serta interaksi baru di Suara Kader dan DM; dan menghapus relasi follow yang sudah ada. Riwayat DM lama tetap dapat dibaca, dan unblock tidak memulihkan follow. Akun nonaktif tetap bisa di-unblock dari Pengaturan. Blokir belum menghapus notifikasi lama atau memoderasi konten artikel.
+
+Fokus isu menggunakan tag editorial yang dikelola admin, dibatasi maksimal lima pilihan per kader, dan ditampilkan di profil hanya setelah opt-in. Preferensi ini dapat digunakan untuk personalisasi saran tanpa membuka topik privat kepada kader lain.
 
 ## 9. Metrik keberhasilan
 

@@ -5,6 +5,9 @@ import { TogglePrivasi } from "@/components/dasbor/TogglePrivasi";
 import { WidgetDuaFaktor } from "@/components/dasbor/WidgetDuaFaktor";
 import { WidgetFotoProfil } from "@/components/dasbor/WidgetFotoProfil";
 import { FormProfil } from "@/components/dasbor/FormProfil";
+import { DaftarBlokir } from "@/components/dasbor/DaftarBlokir";
+import { PilihanFokusIsu } from "@/components/dasbor/PilihanFokusIsu";
+import { PreferensiDigestKomunitas } from "@/components/dasbor/PreferensiDigestKomunitas";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 export const dynamic = "force-dynamic";
@@ -17,21 +20,39 @@ export default async function HalamanPengaturan({
   const user = await requirePermission("profil.edit_sendiri");
   const { wajib2fa } = await searchParams;
 
-  const pengguna = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      namaLengkap: true,
-      username: true,
-      email: true,
-      bio: true,
-      daerahAsal: true,
-      cabangDpc: true,
-      komisariat: true,
-      fotoProfil: true,
-      profilTersembunyi: true,
-      is2FAEnabled: true,
-    },
-  });
+  const [pengguna, daftarBlokir, daftarTag] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        namaLengkap: true,
+        username: true,
+        email: true,
+        bio: true,
+        daerahAsal: true,
+        cabangDpc: true,
+        komisariat: true,
+        fotoProfil: true,
+        profilTersembunyi: true,
+        is2FAEnabled: true,
+        fokusIsuPublik: true,
+        terimaDigestKomunitas: true,
+        fokusIsu: { select: { tag: { select: { id: true, nama: true } } } },
+      },
+    }),
+    prisma.blokirKader.findMany({
+      where: { pemblokirId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        diblokir: {
+          select: { id: true, username: true, namaLengkap: true, daerahAsal: true, statusAkun: true },
+        },
+      },
+    }),
+    prisma.tag.findMany({
+      orderBy: { nama: "asc" },
+      select: { id: true, nama: true },
+    }),
+  ]);
   if (!pengguna) return null;
 
   return (
@@ -57,6 +78,16 @@ export default async function HalamanPengaturan({
       <WidgetFotoProfil urlAwal={pengguna.fotoProfil} namaLengkap={pengguna.namaLengkap} />
 
       <TogglePrivasi aktif={pengguna.profilTersembunyi} />
+
+      <PilihanFokusIsu
+        tagTersedia={daftarTag}
+        fokusAwal={pengguna.fokusIsu.map((item) => item.tag)}
+        publikAwal={pengguna.fokusIsuPublik}
+      />
+
+      <DaftarBlokir awal={daftarBlokir.map((item) => item.diblokir)} />
+
+      <PreferensiDigestKomunitas aktif={pengguna.terimaDigestKomunitas} />
 
       <WidgetDuaFaktor aktifAwal={pengguna.is2FAEnabled} wajib={wajib2fa === "1"} />
     </div>

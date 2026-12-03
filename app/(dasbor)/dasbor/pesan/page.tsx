@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requirePermission } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { RuangObrolan } from "@/components/dasbor/pesan/RuangObrolan";
+import { apakahSalingDiblokir } from "@/lib/blokir";
 
 export const metadata: Metadata = { title: "Pesan" };
 export const dynamic = "force-dynamic";
@@ -81,6 +82,7 @@ export default async function HalamanPesan({
             }
           : null,
         belumDibaca,
+        diblokir: lawan ? await apakahSalingDiblokir(user.id, lawan.id) : false,
       };
     }),
   );

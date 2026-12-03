@@ -10,6 +10,7 @@ import {
   notifikasiPesanMasuk,
 } from "@/lib/dm";
 import { catatAktivitas, perbaruiStreak } from "@/lib/gamifikasi";
+import { apakahSalingDiblokir } from "@/lib/blokir";
 
 const BATAS_KIRIM_PER_MENIT = 5;
 
@@ -207,6 +208,16 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
+    const lawan = await prisma.anggotaPercakapan.findFirst({
+      where: { percakapanId: body.percakapanId, userId: { not: user.id } },
+      select: { userId: true },
+    });
+    if (lawan && await apakahSalingDiblokir(user.id, lawan.userId)) {
+      return NextResponse.json(
+        { error: "Pesan tidak dapat dikirim karena interaksi dibatasi oleh pengaturan blokir." },
+        { status: 403 },
+      );
+    }
     const [pesan] = await prisma.$transaction([
       prisma.pesan.create({
         data: {
@@ -252,6 +263,12 @@ export async function POST(request: Request) {
   const hasil = await ambilTargetDm(user.id, targetId);
   if (!hasil.ok) {
     return NextResponse.json({ error: hasil.pesan }, { status: hasil.status });
+  }
+  if (await apakahSalingDiblokir(user.id, targetId)) {
+    return NextResponse.json(
+      { error: "Pesan tidak dapat dikirim karena interaksi dibatasi oleh pengaturan blokir." },
+      { status: 403 },
+    );
   }
 
   // Reuse room 1-on-1 bila sudah ada (idempoten, anti duplikat).

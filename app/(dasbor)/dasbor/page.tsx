@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { WidgetAktivitas } from "@/components/dasbor/WidgetAktivitas";
+import { OnboardingEngagement } from "@/components/dasbor/OnboardingEngagement";
 import { requireAuthUser } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
 import {
   ambilPeringkatMingguan,
   ambilRingkasanKader,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/gamifikasi";
 import { fmtTanggal } from "@/lib/articles";
 import { amanAsync } from "@/lib/kueri-aman";
+import { ambilIdKaderTerblokir } from "@/lib/blokir";
 
 
 /** Label Indonesia untuk jenis aktivitas ledger (transparansi poin). */
@@ -29,6 +32,104 @@ export const dynamic = "force-dynamic";
 export default async function DasborPage() {
   const user = await requireAuthUser();
   await evaluasiBadgeKader(user.id);
+
+  let onboarding = null as null | {
+    bioLengkap: boolean;
+    fokusIsuTerpilih: boolean;
+    jumlahDiikuti: number;
+    sudahBersuara: boolean;
+    saran: Array<{
+      username: string;
+      namaLengkap: string;
+      daerahAsal: string | null;
+    }>;
+  };
+  if (user.permissions.includes("artikel.buat")) {
+    try {
+      const [profil, diikuti, jumlahSuara, idTerblokir] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: user.id },
+          select: { bio: true, fokusIsu: { select: { tagId: true } } },
+        }),
+        prisma.follower.findMany({
+          where: { pengikutId: user.id },
+          select: { diikutiId: true },
+        }),
+        prisma.postinganKader.count({
+          where: { penulisId: user.id, status: "TERBIT" },
+        }),
+        ambilIdKaderTerblokir(user.id),
+      ]);
+      const idDiikuti = diikuti.map((item) => item.diikutiId);
+      const fokusTagIds = profil?.fokusIsu.map((item) => item.tagId) ?? [];
+      const pengecualian = [user.id, ...idDiikuti, ...idTerblokir];
+      const kandidatFokus = idDiikuti.length < 3 && fokusTagIds.length > 0
+        ? await prisma.user.findMany({
+            where: {
+              statusAkun: "AKTIF",
+              profilTersembunyi: false,
+              fokusIsuPublik: true,
+              fokusIsu: { some: { tagId: { in: fokusTagIds } } },
+              id: { notIn: pengecualian },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+            select: {
+              id: true,
+              username: true,
+              namaLengkap: true,
+              daerahAsal: true,
+              fokusIsu: { select: { tagId: true } },
+            },
+          })
+        : [];
+      const fokusDinilai = kandidatFokus
+        .map((kader) => ({
+          ...kader,
+          skor: kader.fokusIsu.filter((item) => fokusTagIds.includes(item.tagId)).length,
+        }))
+        .sort((a, b) => b.skor - a.skor)
+        .slice(0, 3);
+      const saranTambahan = idDiikuti.length < 3 && fokusDinilai.length < 3
+        ? await prisma.user.findMany({
+            where: {
+              statusAkun: "AKTIF",
+              profilTersembunyi: false,
+              id: { notIn: [...pengecualian, ...fokusDinilai.map((kader) => kader.id)] },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 3 - fokusDinilai.length,
+            select: {
+              id: true,
+              username: true,
+              namaLengkap: true,
+              daerahAsal: true,
+            },
+          })
+        : [];
+      const saran = [
+        ...fokusDinilai.map((kader) => ({
+          username: kader.username,
+          namaLengkap: kader.namaLengkap,
+          daerahAsal: kader.daerahAsal,
+        })),
+        ...saranTambahan.map((kader) => ({
+          username: kader.username,
+          namaLengkap: kader.namaLengkap,
+          daerahAsal: kader.daerahAsal,
+        })),
+      ];
+      onboarding = {
+        bioLengkap: Boolean(profil?.bio?.trim()),
+        fokusIsuTerpilih: fokusTagIds.length > 0,
+        jumlahDiikuti: idDiikuti.length,
+        sudahBersuara: jumlahSuara > 0,
+        saran,
+      };
+    } catch (error) {
+      console.error("[dasbor/onboarding] Gagal memuat langkah awal:", error);
+    }
+  }
 
   // Anti-crash (bukan error boundary "Mesin Cetak Macet"): kegagalan DB -
   // mis. timeout pooler Supabase - dikembalikan sebagai fallback + banner,
@@ -105,6 +206,8 @@ export default async function DasborPage() {
       <p className="mt-2 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
         Periode {labelPeriodeMingguan()} - mulai {fmtTanggal(awalMingguBerjalan())}
       </p>
+
+      {onboarding && <OnboardingEngagement {...onboarding} />}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kartu.map((k) => (

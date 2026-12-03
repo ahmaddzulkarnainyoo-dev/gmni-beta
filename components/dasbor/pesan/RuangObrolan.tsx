@@ -44,6 +44,7 @@ type RoomItem = {
   lawan: Lawan | null;
   pesanTerakhir: { isi: string; tanggal: string; pengirimId: string } | null;
   belumDibaca: number;
+  diblokir?: boolean;
 };
 
 type KaderBaru = {
@@ -479,6 +480,7 @@ export function RuangObrolan({
   }, [denganUsername, handleMulaiBaru, muatDaftar]);
 
   const lawanAktif = room.find((r) => r.id === aktifId)?.lawan ?? null;
+  const diblokirAktif = room.find((r) => r.id === aktifId)?.diblokir ?? false;
   const aktifBaru = aktifId?.startsWith(AWALAN_TEMP) === true;
 
   return (
@@ -616,6 +618,7 @@ export function RuangObrolan({
             <JendelaChat
               percakapanId={aktifId}
               lawan={lawanAktif}
+              diblokir={diblokirAktif}
               pesan={pesan}
               userId={userId}
               memuat={memuatChat}
