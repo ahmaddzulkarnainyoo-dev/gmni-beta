@@ -42,11 +42,13 @@ export function RadarDashboard({
   konfigurasi,
   providers,
   encryptionReady,
+  databaseReady,
 }: {
   laporan: LaporanRingkas[];
   konfigurasi: Konfigurasi;
   providers: Provider[];
   encryptionReady: boolean;
+  databaseReady: boolean;
 }) {
   const router = useRouter();
   const [topik, setTopik] = useState("");
@@ -162,6 +164,13 @@ export function RadarDashboard({
         </p>
       )}
 
+      {!databaseReady && (
+        <section role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-900">
+          <h2 className="font-semibold">Database Radar belum siap</h2>
+          <p className="mt-1">Riwayat dan pengaturan Radar belum dapat dimuat. Pastikan database production aktif dan migration <code>20261129000000_radar_narasi</code> sudah diterapkan, lalu muat ulang halaman.</p>
+        </section>
+      )}
+
       <section className="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.7fr)]">
         <form onSubmit={buatAnalisis} className="space-y-4">
           <div>
@@ -177,17 +186,17 @@ export function RadarDashboard({
             <textarea required rows={5} value={urlsText} onChange={(event) => setUrlsText(event.target.value)} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={"https://media.id/berita-1\nhttps://media.id/berita-2"} />
             <span className="mt-1 block font-normal text-hitam-500">{jumlahUrl}/5 URL · Satu URL per baris. Gunakan halaman web publik, bukan file unduhan.</span>
           </label>
-          <button type="submit" disabled={busy || !hasKey || !encryptionReady} className="min-h-11 border border-hitam-900 bg-hitam-900 px-5 font-semibold text-white transition-colors hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={busy || !hasKey || !encryptionReady || !databaseReady} className="min-h-11 border border-hitam-900 bg-hitam-900 px-5 font-semibold text-white transition-colors hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? "Menganalisis sumber…" : "Mulai analisis"}
           </button>
-          {!hasKey && <p className="text-sm text-gmnimerah-700">Atur API key AI sebelum memulai analisis.</p>}
+          {!hasKey && databaseReady && <p className="text-sm text-gmnimerah-700">Atur API key AI sebelum memulai analisis.</p>}
           {hasKey && !encryptionReady && <p className="text-sm text-gmnimerah-700">Pengelola situs perlu memulihkan konfigurasi keamanan Radar sebelum analisis bisa dilanjutkan.</p>}
           {busy && <p role="status" aria-live="polite" className="text-sm text-hitam-600">{message}</p>}
         </form>
 
         <details className="h-fit border-t-2 border-gmnimerah-600 pt-4" open={!hasKey}>
           <summary className="cursor-pointer font-serif text-xl font-bold text-hitam-900">Pengaturan API AI</summary>
-          <p className="mt-2 text-sm leading-6 text-hitam-600">Key diuji lalu disimpan terenkripsi di server. Key tidak dikirim kembali ke browser.</p>
+          <p className="mt-2 text-sm leading-6 text-hitam-600">Pengamanan server {encryptionReady ? "sudah disiapkan" : "belum disiapkan"}. Untuk memakai Radar, tambahkan API key dari provider AI pilihanmu di sini; key ini berbeda dari key pengamanan server. Key provider akan diuji dan disimpan terenkripsi, lalu tidak dikirim kembali ke browser.</p>
           <form onSubmit={simpanKey} className="mt-4 space-y-3">
             <label className="block text-sm font-semibold text-hitam-800">
               Penyedia
@@ -207,12 +216,12 @@ export function RadarDashboard({
               API key {hasKey && <span className="font-normal text-hitam-500">(isi hanya untuk mengganti)</span>}
               <input required type="password" autoComplete="new-password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 font-mono text-sm text-hitam-900" />
             </label>
-            <button type="submit" disabled={busyKey || !encryptionReady} className="min-h-10 border border-hitam-900 px-4 text-sm font-semibold text-hitam-900 hover:bg-kertas-100 disabled:opacity-50">
+            <button type="submit" disabled={busyKey || !encryptionReady || !databaseReady} className="min-h-10 border border-hitam-900 px-4 text-sm font-semibold text-hitam-900 hover:bg-kertas-100 disabled:opacity-50">
               {busyKey ? "Menguji koneksi…" : "Uji dan simpan key"}
             </button>
             {hasKey && <button type="button" disabled={busyKey} onClick={hapusKey} className="ml-3 min-h-10 px-2 text-sm font-semibold text-gmnimerah-700 underline underline-offset-2">Hapus key</button>}
-            {!encryptionReady && <p role="status" className="border-l-2 border-gmnimerah-600 pl-3 text-sm text-gmnimerah-800">Pengaturan keamanan Radar belum disiapkan pengelola situs. Kader belum bisa menyimpan API key sampai konfigurasi server selesai.</p>}
-            <p className="text-xs text-hitam-500">Status: {hasKey ? `Key tersedia${konfigurasi.updatedAt ? ` · diperbarui ${tanggal(konfigurasi.updatedAt)}` : ""}` : "Belum ada key"}</p>
+            {!encryptionReady && <p role="status" className="border-l-2 border-gmnimerah-600 pl-3 text-sm text-gmnimerah-800">Pengaturan keamanan Radar belum disiapkan pengelola situs. Atur <code>RADAR_ENCRYPTION_KEY</code> dengan nilai acak base64 dari 32 byte pada environment server (termasuk Vercel), lalu deploy ulang.</p>}
+            <p className="text-xs text-hitam-500">Status: {!databaseReady ? "Belum dapat diperiksa" : hasKey ? `Key tersedia${konfigurasi.updatedAt ? ` · diperbarui ${tanggal(konfigurasi.updatedAt)}` : ""}` : "Belum ada key"}</p>
           </form>
         </details>
       </section>
