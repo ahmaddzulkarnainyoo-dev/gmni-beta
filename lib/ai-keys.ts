@@ -8,9 +8,9 @@ export const PROVIDER_AI_RADAR: Record<
   { label: string; modelDefault: string }
 > = {
   OPENAI: { label: "OpenAI", modelDefault: "gpt-4o-mini" },
-  GROQ: { label: "Groq", modelDefault: "llama-3.1-8b-instant" },
+  GROQ: { label: "Groq", modelDefault: "openai/gpt-oss-20b" },
   OPENROUTER: { label: "OpenRouter", modelDefault: "openai/gpt-4o-mini" },
-  GOOGLE: { label: "Google AI Studio", modelDefault: "gemini-2.0-flash" },
+  GOOGLE: { label: "Google AI Studio", modelDefault: "gemini-3.5-flash" },
 };
 
 function encryptionKey(): Buffer {
@@ -149,8 +149,34 @@ export async function panggilProviderAi(
   }
   if (!response.ok) {
     const status = response.status;
-    if (status === 401 || status === 403) throw new Error("AI_KEY_INVALID");
+    const providerError = data.error as
+      | { code?: unknown; message?: unknown; status?: unknown }
+      | string
+      | undefined;
+    const providerMessage =
+      typeof providerError === "string"
+        ? providerError
+        : typeof providerError?.message === "string"
+          ? providerError.message
+          : "";
+    const providerCode =
+      typeof providerError === "object" && providerError !== null &&
+      typeof providerError.code === "string"
+        ? providerError.code
+        : typeof providerError === "object" && providerError !== null &&
+            typeof providerError.status === "string"
+          ? providerError.status
+          : "";
+    const diagnosis = `${providerCode} ${providerMessage}`.toLowerCase();
+    if (/model[_ ]not[_ ]found|model.*(not found|does not exist|unsupported|not supported|invalid|decommissioned|no endpoints)/i.test(diagnosis) || status === 404) {
+      throw new Error("AI_MODEL_INVALID");
+    }
+    if (/api.?key|credential|unauthenticated|invalid[_ ]api[_ ]key/i.test(diagnosis) || status === 401) {
+      throw new Error("AI_KEY_INVALID");
+    }
+    if (status === 403) throw new Error("AI_ACCESS_DENIED");
     if (status === 429) throw new Error("AI_RATE_LIMIT");
+    if (status === 400) throw new Error("AI_REQUEST_INVALID");
     throw new Error("AI_UNAVAILABLE");
   }
 

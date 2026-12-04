@@ -161,7 +161,7 @@ export default async function HalamanArtikel({
         <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-3"><TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} /></div>
       </div>
 
-      <PengalamanBacaArtikel>
+      <PengalamanBacaArtikel judul={artikel.judul}>
         <div
           className="konten-artikel mt-8"
           dangerouslySetInnerHTML={{ __html: artikel.konten }}

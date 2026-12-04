@@ -24,6 +24,9 @@ export function LoginForm() {
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
   const [otp, setOtp] = useState("");
   const [langkahOtp, setLangkahOtp] = useState(false);
+  const [metodeOtp, setMetodeOtp] = useState<"authenticator" | "recovery">(
+    "authenticator",
+  );
   const [memuat, setMemuat] = useState(false);
   const [mengalihkan, setMengalihkan] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
@@ -52,7 +55,12 @@ export function LoginForm() {
       email: identitasKirim,
       password: sandiKirim,
       ...(langkahOtp ? { otpToken: otpKirim } : {}),
-    });
+    }).catch(() => null);
+    if (!hasil) {
+      setEror("Server login tidak merespons. Periksa koneksi lalu coba lagi.");
+      setMemuat(false);
+      return;
+    }
     if (hasil?.error) {
       if (hasil.error === "OTP_REQUIRED") {
         // Sandi benar, akun ber-2FA: lanjut ke langkah kode 6 digit.
@@ -61,13 +69,17 @@ export function LoginForm() {
         return;
       }
       if (hasil.error === "OTP_INVALID") {
-        setEror("Kode keamanan 6 digit tidak valid. Coba lagi.");
+        setEror(
+          metodeOtp === "recovery"
+            ? "Kode pemulihan tidak cocok atau sudah pernah digunakan. Setiap kode hanya bisa dipakai sekali."
+            : "Kode authenticator tidak valid. Pastikan waktunya tersinkron, lalu coba lagi.",
+        );
         setMemuat(false);
         return;
       }
       if (hasil.error === "OTP_TERKUNCI") {
         setEror(
-          "Terlalu banyak kode salah. Akun dikunci 15 menit sebelum bisa mencoba lagi.",
+          "Batas percobaan tercapai. Kode yang benar masih bisa digunakan; kalau tetap ditolak, tunggu 15 menit lalu coba lagi.",
         );
         setMemuat(false);
         return;
@@ -98,6 +110,7 @@ export function LoginForm() {
       // Kembali ke langkah awal bila kredensial dasar yang salah.
       setLangkahOtp(false);
       setOtp("");
+      setMetodeOtp("authenticator");
       setEror("Login gagal karena terjadi kesalahan. Coba lagi beberapa saat.");
       setMemuat(false);
       return;
@@ -202,27 +215,64 @@ export function LoginForm() {
       </button>
 
       {langkahOtp && (
-        <label className="block">
-          <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
-            Kode Keamanan 6 Digit
-          </span>
-          <input
-            type="text"
-            name="otpToken"
-            required
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
-            value={otp}
-            onChange={(e) => setOtp(e.target.value)}
-            className="w-full border-2 border-hitam-900 bg-white px-3 py-2 text-center font-mono text-xl font-bold tracking-[0.5em] text-hitam-900 outline-none transition-colors focus:border-gmnimerah-500"
-            placeholder="••••••"
-          />
-          <span className="mt-1 block text-xs text-hitam-500">
-            Buka aplikasi authenticator kamu, atau pakai salah satu kode
-            pemulihan bila perangkat hilang.
-          </span>
-        </label>
+        <div className="space-y-3">
+          <div
+            className="grid grid-cols-2 gap-2"
+            role="group"
+            aria-label="Pilih jenis kode keamanan"
+          >
+            <button
+              type="button"
+              aria-pressed={metodeOtp === "authenticator"}
+              onClick={() => {
+                setMetodeOtp("authenticator");
+                setOtp("");
+                setEror(null);
+              }}
+              className={`border-2 px-3 py-2 text-xs font-bold ${metodeOtp === "authenticator" ? "border-hitam-900 bg-hitam-900 text-white" : "border-hitam-300 bg-white text-hitam-700"}`}
+            >
+              Authenticator
+            </button>
+            <button
+              type="button"
+              aria-pressed={metodeOtp === "recovery"}
+              onClick={() => {
+                setMetodeOtp("recovery");
+                setOtp("");
+                setEror(null);
+              }}
+              className={`border-2 px-3 py-2 text-xs font-bold ${metodeOtp === "recovery" ? "border-hitam-900 bg-hitam-900 text-white" : "border-hitam-300 bg-white text-hitam-700"}`}
+            >
+              Kode pemulihan
+            </button>
+          </div>
+          <label className="block">
+            <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
+              {metodeOtp === "recovery"
+                ? "Kode Pemulihan"
+                : "Kode Authenticator 6 Digit"}
+            </span>
+            <input
+              type="text"
+              name="otpToken"
+              required
+              inputMode={metodeOtp === "recovery" ? "text" : "numeric"}
+              autoComplete={metodeOtp === "recovery" ? "off" : "one-time-code"}
+              autoCapitalize={metodeOtp === "recovery" ? "characters" : "off"}
+              spellCheck={false}
+              autoFocus
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+              className={`w-full border-2 border-hitam-900 bg-white px-3 py-2 text-center font-mono text-xl font-bold text-hitam-900 outline-none transition-colors focus:border-gmnimerah-500 ${metodeOtp === "recovery" ? "tracking-widest" : "tracking-[0.5em]"}`}
+              placeholder={metodeOtp === "recovery" ? "XXXX-XXXX" : "••••••"}
+            />
+            <span className="mt-1 block text-xs text-hitam-500">
+              {metodeOtp === "recovery"
+                ? "Masukkan satu kode pemulihan yang tersimpan. Kode ini berisi huruf dan angka, dan hanya berlaku sekali."
+                : "Buka aplikasi authenticator kamu dan masukkan kode terbaru yang terdiri dari 6 digit."}
+            </span>
+          </label>
+        </div>
       )}
 
       <p className="pt-1 text-center text-sm text-hitam-500">

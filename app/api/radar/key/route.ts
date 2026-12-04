@@ -54,19 +54,32 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
+    let body: {
       provider?: unknown;
       model?: unknown;
       apiKey?: unknown;
     };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return NextResponse.json({ error: "Form pengaturan tidak terbaca. Muat ulang halaman dan coba lagi." }, { status: 400 });
+    }
     const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
     const model = typeof body.model === "string" ? body.model.trim() : "";
-    if (
-      !providerAiValid(body.provider) ||
-      !apiKey || apiKey.length > 500 ||
-      !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)
-    ) {
-      return NextResponse.json({ error: "Provider, model, atau API key tidak valid." }, { status: 400 });
+    if (!providerAiValid(body.provider)) {
+      return NextResponse.json({ error: "Pilih salah satu penyedia AI dari daftar." }, { status: 400 });
+    }
+    if (!apiKey) {
+      return NextResponse.json({ error: "API key belum diisi. Ikuti panduan penyedia, lalu tempel key di kolom ini." }, { status: 400 });
+    }
+    if (apiKey.length > 500) {
+      return NextResponse.json({ error: "Isi API key terlalu panjang. Salin ulang key dari halaman penyedia; jangan sertakan label atau tanda kutip." }, { status: 400 });
+    }
+    if (!model) {
+      return NextResponse.json({ error: "Nama model belum diisi. Jika belum tahu, gunakan nama model bawaan yang sudah terisi." }, { status: 400 });
+    }
+    if (!/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)) {
+      return NextResponse.json({ error: "Format nama model tidak sesuai. Hapus spasi dan gunakan nama model bawaan yang disarankan." }, { status: 400 });
     }
 
     const encryptedKey = enkripsiApiKey(apiKey);

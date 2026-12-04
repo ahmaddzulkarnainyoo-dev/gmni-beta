@@ -23,6 +23,13 @@ type Konfigurasi = {
 
 type FilterStatus = "SEMUA" | "PROSES" | "SELESAI" | "GAGAL";
 
+const PANDUAN_PROVIDER: Record<string, { url: string; label: string }> = {
+  OPENAI: { url: "https://developers.openai.com/api/docs/guides/api-keys", label: "panduan API key OpenAI" },
+  GROQ: { url: "https://console.groq.com/docs/quickstart", label: "panduan Groq" },
+  OPENROUTER: { url: "https://openrouter.ai/docs/quickstart", label: "panduan OpenRouter" },
+  GOOGLE: { url: "https://aistudio.google.com/apikey", label: "halaman API key Google AI Studio" },
+};
+
 const STATUS: Record<string, string> = {
   PROSES: "Sedang dianalisis",
   SELESAI: "Selesai",
@@ -54,7 +61,9 @@ export function RadarDashboard({
   const [topik, setTopik] = useState("");
   const [urlsText, setUrlsText] = useState("");
   const [provider, setProvider] = useState(konfigurasi.provider ?? "OPENROUTER");
-  const [model, setModel] = useState(konfigurasi.model ?? "openai/gpt-4o-mini");
+  const [model, setModel] = useState(
+    konfigurasi.model ?? providers.find((item) => item.id === (konfigurasi.provider ?? "OPENROUTER"))?.modelDefault ?? "openai/gpt-4o-mini",
+  );
   const [apiKey, setApiKey] = useState("");
   const [hasKey, setHasKey] = useState(konfigurasi.hasKey);
   const [busy, setBusy] = useState(false);
@@ -196,7 +205,14 @@ export function RadarDashboard({
 
         <details className="h-fit border-t-2 border-gmnimerah-600 pt-4" open={!hasKey}>
           <summary className="cursor-pointer font-serif text-xl font-bold text-hitam-900">Pengaturan API AI</summary>
-          <p className="mt-2 text-sm leading-6 text-hitam-600">Pengamanan server {encryptionReady ? "sudah disiapkan" : "belum disiapkan"}. Untuk memakai Radar, tambahkan API key dari provider AI pilihanmu di sini; key ini berbeda dari key pengamanan server. Key provider akan diuji dan disimpan terenkripsi, lalu tidak dikirim kembali ke browser.</p>
+          <p className="mt-2 text-sm leading-6 text-hitam-600">Untuk memakai Radar, hubungkan akun salah satu penyedia AI. Ikuti tiga langkah ini:</p>
+          <ol className="mt-2 list-inside list-decimal space-y-1 text-sm leading-6 text-hitam-700">
+            <li>Pilih penyedia, lalu buka {PANDUAN_PROVIDER[provider]?.label ?? "panduan penyedia"}.</li>
+            <li>Di situs penyedia, buat API key dan salin. API key adalah kata sandi khusus untuk aplikasi.</li>
+            <li>Kembali ke sini, biarkan nama model bawaan, tempel API key, lalu pilih <strong>Uji dan simpan key</strong>.</li>
+          </ol>
+          <p className="mt-2 text-xs leading-5 text-hitam-500">Jangan kirim API key ke chat atau orang lain, dan jangan masukkan sandi akun/ChatGPT. Simpan key secara terenkripsi di Radar. Penyedia AI dapat menerapkan batas atau biaya penggunaan; cek aturan akunmu atau minta bantuan pengelola sebelum memakai.</p>
+          <p className="mt-2 text-xs text-hitam-500">Key hanya diuji saat disimpan dan disimpan terenkripsi di server; Radar tidak menampilkannya lagi setelah tersimpan.</p>
           <form onSubmit={simpanKey} className="mt-4 space-y-3">
             <label className="block text-sm font-semibold text-hitam-800">
               Penyedia
@@ -208,13 +224,17 @@ export function RadarDashboard({
                 {providers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
+            {PANDUAN_PROVIDER[provider] && <p className="-mt-2 text-xs text-hitam-600"><a href={PANDUAN_PROVIDER[provider].url} target="_blank" rel="noreferrer" className="font-semibold text-gmnimerah-700 underline underline-offset-2">Buka {PANDUAN_PROVIDER[provider].label} ↗</a></p>}
             <label className="block text-sm font-semibold text-hitam-800">
-              Nama model
+              Nama model <span className="font-normal text-hitam-500">(sudah disarankan)</span>
               <input required maxLength={120} pattern="[a-zA-Z0-9._:/-]+" value={model} onChange={(event) => setModel(event.target.value)} className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 font-mono text-sm text-hitam-900" />
+              <span className="mt-1 block font-normal text-hitam-500">Kalau belum tahu model itu apa, biarkan nilai yang terisi otomatis. Pilihan penyedia akan mengatur saran model.</span>
             </label>
+            <button type="button" onClick={() => setModel(providers.find((item) => item.id === provider)?.modelDefault ?? "")} className="-mt-2 text-xs font-semibold text-gmnimerah-700 underline underline-offset-2">Pakai lagi nama model bawaan</button>
             <label className="block text-sm font-semibold text-hitam-800">
               API key {hasKey && <span className="font-normal text-hitam-500">(isi hanya untuk mengganti)</span>}
-              <input required type="password" autoComplete="new-password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 font-mono text-sm text-hitam-900" />
+              <input required type="password" autoComplete="new-password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} aria-describedby="radar-api-key-help" className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 font-mono text-sm text-hitam-900" />
+              <span id="radar-api-key-help" className="mt-1 block font-normal text-hitam-500">Tempel key yang baru disalin dari penyedia. Jangan tempel kata sandi akun biasa.</span>
             </label>
             <button type="submit" disabled={busyKey || !encryptionReady || !databaseReady} className="min-h-10 border border-hitam-900 px-4 text-sm font-semibold text-hitam-900 hover:bg-kertas-100 disabled:opacity-50">
               {busyKey ? "Menguji koneksi…" : "Uji dan simpan key"}

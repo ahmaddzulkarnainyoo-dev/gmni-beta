@@ -203,7 +203,10 @@ export const authOptions: NextAuthOptions = {
             const terkunci =
               user.totpKunciSampai !== null &&
               user.totpKunciSampai > new Date();
-            if (terkunci) throw new Error("OTP_TERKUNCI");
+            if (terkunci) {
+              console.warn("[auth] verifikasi 2FA ditolak: akun masih terkunci.");
+              throw new Error("OTP_TERKUNCI");
+            }
 
             const gagal = user.totpUpayaGagal + 1;
             await prisma.user.update({
@@ -216,26 +219,37 @@ export const authOptions: NextAuthOptions = {
                     }
                   : { totpUpayaGagal: gagal },
             });
+            console.warn(
+              `[auth] verifikasi 2FA ditolak: kode tidak cocok (percobaan ${gagal}/${BATAS_GAGAL_OTP}).`,
+            );
             throw new Error(
               gagal >= BATAS_GAGAL_OTP ? "OTP_TERKUNCI" : "OTP_INVALID",
             );
           }
 
           // Kode sah: reset limiter; konsumsi kode pemulihan bila dipakai.
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              totpUpayaGagal: 0,
-              totpKunciSampai: null,
-              ...(indeksPemulihan >= 0
-                ? {
-                    recoveryKodes: user.recoveryKodes.filter(
-                      (_, i) => i !== indeksPemulihan,
-                    ),
-                  }
-                : {}),
-            },
-          });
+          try {
+            await prisma.user.update({
+              where: { id: user.id },
+              data: {
+                totpUpayaGagal: 0,
+                totpKunciSampai: null,
+                ...(indeksPemulihan >= 0
+                  ? {
+                      recoveryKodes: user.recoveryKodes.filter(
+                        (_, i) => i !== indeksPemulihan,
+                      ),
+                    }
+                  : {}),
+              },
+            });
+          } catch (e) {
+            console.error(
+              "[auth] kode 2FA benar, tetapi pembaruan status/kode pemulihan gagal:",
+              e instanceof Error ? e.message : e,
+            );
+            throw new Error("AUTH_SERVER");
+          }
         }
 
         return {

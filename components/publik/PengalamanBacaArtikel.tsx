@@ -17,6 +17,7 @@ type PreferensiBaca = {
 };
 
 const KUNCI_PREFERENSI = "gmni-preferensi-baca-v1";
+const UKURAN_BAGIAN_UCAPAN = 520;
 const PREFERENSI_AWAL: PreferensiBaca = {
   ukuran: "normal",
   font: "serif",
@@ -68,11 +69,12 @@ function bacaPreferensi(value: string | null): PreferensiBaca {
   }
 }
 
-export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
+export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode; judul?: string }) {
   const artikelRef = useRef<HTMLElement>(null);
   const bagianUcapanRef = useRef<string[]>([]);
   const indeksUcapanRef = useRef(0);
   const sesiUcapanRef = useRef(0);
+  const posisiUcapanRef = useRef(0);
   const [progres, setProgres] = useState(0);
   const [heading, setHeading] = useState<Heading[]>([]);
   const [preferensi, setPreferensi] = useState(PREFERENSI_AWAL);
@@ -82,6 +84,7 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
   const [suaraTerpilih, setSuaraTerpilih] = useState("");
   const [statusBaca, setStatusBaca] = useState<StatusBaca>("idle");
   const [pesanBaca, setPesanBaca] = useState("");
+  const [opsiSuaraTerbuka, setOpsiSuaraTerbuka] = useState(false);
 
   useEffect(() => {
     try {
@@ -186,6 +189,8 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
     () =>
       [
         "reader-shell",
+        statusBaca !== "idle" ? "reader-audio-active" : "",
+        opsiSuaraTerbuka ? "reader-audio-options-open" : "",
         `reader-size-${preferensi.ukuran}`,
         `reader-font-${preferensi.font}`,
         `reader-leading-${preferensi.jarakBaris}`,
@@ -193,11 +198,21 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
       ]
         .filter(Boolean)
         .join(" "),
-    [preferensi],
+    [preferensi, statusBaca, opsiSuaraTerbuka],
   );
 
   function ubahPreferensi<K extends keyof PreferensiBaca>(kunci: K, nilai: PreferensiBaca[K]) {
     setPreferensi((saatIni) => ({ ...saatIni, [kunci]: nilai }));
+  }
+
+  function ubahOpsiSuara(ubah: () => void) {
+    ubah();
+    if (statusBaca !== "speaking") return;
+
+    const posisi = posisiUcapanRef.current;
+    const sesi = ++sesiUcapanRef.current;
+    window.speechSynthesis.cancel();
+    window.setTimeout(() => mulaiBagianUcapan(sesi, posisi), 40);
   }
 
   function berhentiBaca() {
@@ -205,11 +220,12 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
     window.speechSynthesis.cancel();
     bagianUcapanRef.current = [];
     indeksUcapanRef.current = 0;
+    posisiUcapanRef.current = 0;
     setStatusBaca("idle");
     setPesanBaca("");
   }
 
-  function mulaiBagianUcapan(sesi: number) {
+  function mulaiBagianUcapan(sesi: number, mulaiDari = 0) {
     if (sesi !== sesiUcapanRef.current) return;
     const teks = bagianUcapanRef.current[indeksUcapanRef.current];
     if (!teks) {
@@ -218,7 +234,7 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
       return;
     }
 
-    const ucapan = new SpeechSynthesisUtterance(teks);
+    const ucapan = new SpeechSynthesisUtterance(teks.slice(mulaiDari));
     ucapan.lang = "id-ID";
     ucapan.rate = preferensi.kecepatan;
     const pilihan =
@@ -226,9 +242,15 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
       suara.find((item) => item.lang.toLowerCase().startsWith("id"));
     if (pilihan) ucapan.voice = pilihan;
 
+    ucapan.onboundary = (event) => {
+      if (sesi !== sesiUcapanRef.current) return;
+      posisiUcapanRef.current = mulaiDari + event.charIndex;
+    };
+
     ucapan.onend = () => {
       if (sesi !== sesiUcapanRef.current) return;
       indeksUcapanRef.current += 1;
+      posisiUcapanRef.current = 0;
       mulaiBagianUcapan(sesi);
     };
     ucapan.onerror = (event) => {
@@ -253,15 +275,17 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
   }
 
   function mulaiBaca() {
-    const teks = artikelRef.current?.querySelector<HTMLElement>(".konten-artikel")?.innerText.trim();
+    const isiArtikel = artikelRef.current?.querySelector<HTMLElement>(".konten-artikel")?.innerText.trim();
+    const teks = [judul?.trim(), isiArtikel].filter(Boolean).join(". ");
     if (!teks) {
       setPesanBaca("Artikel ini belum memiliki teks untuk dibacakan.");
       return;
     }
 
     window.speechSynthesis.cancel();
-    bagianUcapanRef.current = pecahTeks(teks);
+    bagianUcapanRef.current = pecahTeks(teks, UKURAN_BAGIAN_UCAPAN);
     indeksUcapanRef.current = 0;
+    posisiUcapanRef.current = 0;
     const sesi = ++sesiUcapanRef.current;
     setPesanBaca("");
     mulaiBagianUcapan(sesi);
@@ -269,12 +293,18 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
 
   function toggleJedaBaca() {
     if (statusBaca === "paused") {
-      window.speechSynthesis.resume();
-      setStatusBaca("speaking");
+      const sesi = ++sesiUcapanRef.current;
+      const posisi = posisiUcapanRef.current;
+      // Recreate the current short segment; resume() can stall on mobile speech engines.
+      window.speechSynthesis.cancel();
       setPesanBaca("Melanjutkan bacaan.");
+      window.setTimeout(() => mulaiBagianUcapan(sesi, posisi), 40);
       return;
     }
-    window.speechSynthesis.pause();
+    const posisi = posisiUcapanRef.current;
+    sesiUcapanRef.current += 1;
+    window.speechSynthesis.cancel();
+    posisiUcapanRef.current = posisi;
     setStatusBaca("paused");
     setPesanBaca("Bacaan dijeda.");
   }
@@ -286,7 +316,9 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
       </div>
 
       <section className="reader-toolbar" aria-label="Pengaturan membaca">
-        <div className="reader-settings-row" role="group" aria-label="Tampilan artikel">
+        <details className="reader-display-options">
+          <summary>Atur tampilan bacaan</summary>
+          <div className="reader-settings-row" role="group" aria-label="Tampilan artikel">
           <span className="reader-toolbar-label">Tampilan</span>
           <div className="reader-control-group" role="group" aria-label="Ukuran teks">
             {(["kecil", "normal", "besar"] as const).map((ukuran) => (
@@ -345,71 +377,71 @@ export function PengalamanBacaArtikel({ children }: { children: ReactNode }) {
           >
             Atur awal
           </button>
-        </div>
+          </div>
+        </details>
 
         <div className="reader-audio-row" role="group" aria-label="Kontrol audio artikel">
-          <span className="reader-toolbar-label">Dengarkan</span>
+          <div className="reader-audio-intro">
+            <strong>Dengarkan artikel</strong>
+            <span>Perangkatmu akan membacakan isi artikel dengan suara.</span>
+          </div>
           {!suaraTersedia ? (
-            <span className="reader-audio-note">Baca keras tidak didukung browser ini.</span>
+            <span className="reader-audio-note">Fitur ini belum didukung browser ini. Coba gunakan browser lain.</span>
           ) : statusBaca === "idle" ? (
-            <button type="button" className="reader-control-button" onClick={mulaiBaca}>
-              Baca keras
-            </button>
-          ) : (
             <>
-              <button type="button" className="reader-control-button" onClick={toggleJedaBaca}>
-                {statusBaca === "paused" ? "Lanjutkan" : "Jeda"}
+              <button type="button" className="reader-control-button reader-audio-start" onClick={mulaiBaca}>
+                Dengarkan artikel
               </button>
-              <button type="button" className="reader-control-button" onClick={berhentiBaca}>
-                Berhenti
-              </button>
+              {pesanBaca && <span className="reader-audio-note" role="status" aria-live="polite">{pesanBaca}</span>}
             </>
-          )}
-          {suaraTersedia && (
-            <details className="reader-audio-options">
-              <summary>Opsi suara</summary>
-              <div className="reader-audio-options-panel">
-                <label>
-                  Kecepatan
-                  <select
-                    value={preferensi.kecepatan}
-                    onChange={(event) => ubahPreferensi("kecepatan", Number(event.target.value))}
-                    aria-label="Kecepatan baca keras"
-                  >
-                    <option value={0.8}>Lambat</option>
-                    <option value={1}>Normal</option>
-                    <option value={1.2}>Lebih cepat</option>
-                    <option value={1.4}>Cepat</option>
-                  </select>
-                </label>
-                {suara.length > 0 && (
-                  <label>
-                    Suara
-                    <select
-                      value={suaraTerpilih}
-                      onChange={(event) => setSuaraTerpilih(event.target.value)}
-                      aria-label="Suara baca keras"
-                    >
-                      <option value="">Otomatis (Bahasa Indonesia)</option>
-                      {suara.map((item) => (
-                        <option key={item.voiceURI} value={item.voiceURI}>
-                          {item.name} ({item.lang})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-            </details>
+          ) : (
+            <span className="reader-audio-status-inline" role="status" aria-live="polite">
+              {statusBaca === "paused" ? "Bacaan dijeda" : pesanBaca || "Sedang membacakan artikel"}
+            </span>
           )}
           {suaraTersedia && !suara.some((item) => item.lang.toLowerCase().startsWith("id")) && (
-            <span className="reader-audio-note">Suara Indonesia tidak tersedia; coba pilihan otomatis.</span>
+            <span className="reader-audio-note">Suara Bahasa Indonesia belum tersedia di perangkat ini; hasil bacaan mungkin kurang alami.</span>
           )}
-          <span className="reader-audio-status" role="status" aria-live="polite" aria-atomic="true">
-            {pesanBaca}
-          </span>
         </div>
       </section>
+
+      {statusBaca !== "idle" && (
+        <section className={`reader-audio-player${opsiSuaraTerbuka ? " is-expanded" : ""}`} aria-label="Pemutar audio artikel">
+          <div className="reader-audio-player-main">
+            <div className="reader-audio-player-label">
+              <strong>Dengarkan artikel</strong>
+              {judul && <span className="reader-audio-player-title">{judul}</span>}
+              <span>{statusBaca === "paused" ? "Bacaan dijeda" : pesanBaca || "Sedang membacakan isi artikel"}</span>
+            </div>
+            <div className="reader-audio-player-actions">
+              <button type="button" className="reader-control-button reader-audio-play" onClick={toggleJedaBaca} aria-label={statusBaca === "paused" ? "Lanjutkan bacaan" : "Jeda bacaan"}>
+                {statusBaca === "paused" ? "Lanjutkan" : "Jeda"}
+              </button>
+              <button type="button" className="reader-control-button" onClick={() => setOpsiSuaraTerbuka((buka) => !buka)} aria-expanded={opsiSuaraTerbuka}>
+                {opsiSuaraTerbuka ? "Tutup pengaturan" : "Atur suara"}
+              </button>
+              <button type="button" className="reader-control-button reader-audio-stop" onClick={berhentiBaca}>Berhenti</button>
+            </div>
+          </div>
+          {opsiSuaraTerbuka && (
+            <div className="reader-audio-player-options">
+              <label>
+                Kecepatan
+                <select value={preferensi.kecepatan} onChange={(event) => ubahOpsiSuara(() => ubahPreferensi("kecepatan", Number(event.target.value)))}>
+                  <option value={0.8}>Lambat</option><option value={1}>Normal</option><option value={1.2}>Lebih cepat</option><option value={1.4}>Cepat</option>
+                </select>
+              </label>
+              {suara.length > 0 && <label>
+                Suara
+                <select value={suaraTerpilih} onChange={(event) => ubahOpsiSuara(() => setSuaraTerpilih(event.target.value))}>
+                  <option value="">Otomatis (Bahasa Indonesia)</option>
+                  {suara.map((item) => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
+                </select>
+              </label>}
+            </div>
+          )}
+        </section>
+      )}
 
       {heading.length > 0 && (
         <details className="reader-toc">

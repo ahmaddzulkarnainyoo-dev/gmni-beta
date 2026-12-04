@@ -1,7 +1,10 @@
 export const RADAR_ERROR: Record<string, string> = {
   API_KEY_KOSONG: "API key AI belum diatur. Atur key di Pengaturan AI Radar.",
-  API_KEY_INVALID: "API key atau model tidak dapat digunakan. Periksa kembali pengaturan penyedia AI.",
-  AI_KEY_INVALID: "API key atau model tidak dapat digunakan. Periksa kembali pengaturan penyedia AI.",
+  API_KEY_INVALID: "Penyedia menolak API key. Salin ulang key dari penyedia dan pastikan memilih penyedia yang sama.",
+  AI_KEY_INVALID: "Penyedia menolak API key. Salin ulang key dari penyedia dan pastikan memilih penyedia yang sama.",
+  AI_MODEL_INVALID: "API key diterima, tetapi nama model tidak ditemukan atau tidak tersedia untuk penyedia ini. Pilih model bawaan yang disarankan, lalu coba lagi.",
+  AI_ACCESS_DENIED: "Penyedia menolak akses. Periksa apakah API key masih aktif dan akun penyedia mengizinkan akses ke model tersebut.",
+  AI_REQUEST_INVALID: "Penyedia menolak format uji koneksi. Periksa penyedia dan model, atau pilih model bawaan yang disarankan.",
   AI_RATE_LIMIT: "Penyedia AI membatasi permintaan. Tunggu sebentar lalu coba lagi.",
   AI_TIMEOUT: "Penyedia AI tidak merespons tepat waktu. Coba lagi.",
   AI_INVALID_RESPONSE: "Respons AI tidak dapat diproses. Coba lagi.",
