@@ -8,10 +8,11 @@ import { pesanRadar } from "@/lib/radar-errors";
 type LaporanRingkas = {
   id: string;
   topik: string;
+  mode: string;
   status: string;
   errorCode: string | null;
   createdAt: string;
-  _count: { pola: number; sumber: number };
+  _count: { pola: number; sumber: number; catatanBahasa: number };
 };
 type Provider = { id: string; label: string; modelDefault: string };
 type Konfigurasi = {
@@ -35,6 +36,7 @@ const STATUS: Record<string, string> = {
   SELESAI: "Selesai",
   GAGAL: "Gagal",
 };
+type Mode = "BEDAH_BAHASA" | "BANDINGKAN_SUMBER";
 
 function tanggal(nilai: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -58,6 +60,7 @@ export function RadarDashboard({
   databaseReady: boolean;
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState<Mode>("BEDAH_BAHASA");
   const [topik, setTopik] = useState("");
   const [urlsText, setUrlsText] = useState("");
   const [provider, setProvider] = useState(konfigurasi.provider ?? "OPENROUTER");
@@ -74,6 +77,7 @@ export function RadarDashboard({
 
   const jumlahSelesai = laporan.filter((item) => item.status === "SELESAI").length;
   const jumlahProses = laporan.filter((item) => item.status === "PROSES").length;
+  const jumlahBedahBahasa = laporan.filter((item) => item.mode === "BEDAH_BAHASA").length;
   const laporanTampil = filterStatus === "SEMUA" ? laporan : laporan.filter((item) => item.status === filterStatus);
   const jumlahUrl = urlsText.split(/\r?\n/).map((url) => url.trim()).filter(Boolean).length;
 
@@ -82,8 +86,10 @@ export function RadarDashboard({
     setError("");
     setMessage("");
     const urls = [...new Set(urlsText.split(/\r?\n/).map((url) => url.trim()).filter(Boolean))];
-    if (urls.length < 1 || urls.length > 5) {
-      setError("Masukkan 1 sampai 5 URL, satu URL per baris.");
+    if (mode === "BEDAH_BAHASA" ? urls.length !== 1 : urls.length < 2 || urls.length > 5) {
+      setError(mode === "BEDAH_BAHASA"
+        ? "Bedah Bahasa membutuhkan tepat 1 URL artikel."
+        : "Bandingkan Sumber membutuhkan 2 sampai 5 URL, satu URL per baris.");
       return;
     }
     setBusy(true);
@@ -92,7 +98,7 @@ export function RadarDashboard({
       const response = await fetch("/api/radar", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ topik, urls }),
+        body: JSON.stringify({ mode, topik, urls }),
       });
       const data = await response.json() as { id?: string; error?: string };
       if (!response.ok || !data.id) throw new Error(data.error ?? "Analisis gagal dibuat.");
@@ -146,11 +152,18 @@ export function RadarDashboard({
   return (
     <div className="space-y-8 pb-12">
       <header className="border-b-2 border-hitam-900 pb-5">
-        <p className="font-mono text-[11px] uppercase tracking-widest text-gmnimerah-700">Ruang kajian kader</p>
-        <h1 className="mt-2 font-serif text-3xl font-bold text-hitam-900">Radar Narasi</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-hitam-600">
-          Bandingkan pemberitaan dari sumber yang kamu pilih. Hasilnya merupakan indikasi pola otomatis, bukan vonis atau penegasan kebenaran berita. Verifikasi manual tetap diperlukan.
-        </p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-gmnimerah-700">Ruang kajian kader · Literasi media</p>
+        <div className="mt-2 grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem] md:items-end">
+          <div>
+            <h1 className="font-serif text-4xl font-bold tracking-tight text-hitam-900 sm:text-5xl">Radar Narasi</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-hitam-600">
+              Baca bagaimana sebuah isu dibingkai. Temukan pilihan kata, lihat bukti kutipannya, pertimbangkan pembacaan lain, lalu tentukan apa yang perlu diverifikasi.
+            </p>
+          </div>
+          <p className="border-l-2 border-gmnimerah-600 bg-kertas-100 px-4 py-3 font-serif text-sm italic leading-6 text-hitam-700">
+            Bukan alat untuk memvonis media. Alat untuk membaca lebih kritis.
+          </p>
+        </div>
       </header>
 
       <section aria-label="Ringkasan Radar" className="grid grid-cols-2 gap-px border border-hitam-200 bg-hitam-200 sm:grid-cols-4">
@@ -158,7 +171,7 @@ export function RadarDashboard({
           ["Total kajian", laporan.length.toString()],
           ["Selesai", jumlahSelesai.toString()],
           ["Diproses", jumlahProses.toString()],
-          ["Batas sumber", `${jumlahUrl}/5`],
+          ["Bedah bahasa", jumlahBedahBahasa.toString()],
         ].map(([label, value]) => (
           <div key={label} className="bg-white px-4 py-3">
             <p className="font-mono text-[10px] uppercase tracking-widest text-hitam-500">{label}</p>
@@ -176,7 +189,7 @@ export function RadarDashboard({
       {!databaseReady && (
         <section role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-900">
           <h2 className="font-semibold">Database Radar belum siap</h2>
-          <p className="mt-1">Riwayat dan pengaturan Radar belum dapat dimuat. Pastikan database production aktif dan migration <code>20261129000000_radar_narasi</code> sudah diterapkan, lalu muat ulang halaman.</p>
+          <p className="mt-1">Riwayat dan pengaturan Radar belum dapat dimuat. Pastikan database production aktif dan migration Radar terbaru sudah diterapkan, termasuk <code>20261210000000_radar_bedah_bahasa</code>, lalu muat ulang halaman.</p>
         </section>
       )}
 
@@ -184,19 +197,47 @@ export function RadarDashboard({
         <form onSubmit={buatAnalisis} className="space-y-4">
           <div>
             <h2 className="font-serif text-xl font-bold text-hitam-900">Analisis baru</h2>
-            <p className="mt-1 text-sm text-hitam-600">Satu permintaan memproses maksimal lima halaman HTML publik.</p>
+            <p className="mt-1 text-sm text-hitam-600">Pilih satu cara membaca berita. Mulai dari satu artikel, lalu perdalam dengan bukti.</p>
           </div>
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold text-hitam-800">Pilih metode</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([
+                ["BEDAH_BAHASA", "Bedah Bahasa & Framing", "Satu artikel · kutipan, tafsir, dan langkah verifikasi"],
+                ["BANDINGKAN_SUMBER", "Bandingkan Sumber", "Dua sampai lima artikel · persamaan dan perbedaan narasi"],
+              ] as const).map(([value, title, description]) => (
+                <label key={value} className="cursor-pointer">
+                  <input type="radio" name="mode-radar" value={value} checked={mode === value} onChange={() => {
+                    setMode(value);
+                    setError("");
+                  }} className="peer sr-only" />
+                  <span className="block h-full border border-hitam-300 bg-white p-3 transition-colors peer-checked:border-gmnimerah-700 peer-checked:bg-gmnimerah-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-gmnimerah-700">
+                    <span className="block font-serif text-base font-bold text-hitam-900">{title}</span>
+                    <span className="mt-1 block text-xs leading-5 text-hitam-600">{description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="border-l-2 border-hitam-300 bg-kertas-100 px-3 py-2 text-xs leading-5 text-hitam-700">
+            {mode === "BEDAH_BAHASA"
+              ? "Bedah Bahasa menandai pilihan kata dan framing yang terlihat dalam teks. Ini bukan detektor niat, fakta salah, atau propaganda."
+              : "Perbandingan menunjukkan perbedaan penekanan antartulisan, bukan menentukan media mana yang benar."}
+          </p>
           <label className="block text-sm font-semibold text-hitam-800">
-            Topik kajian
-            <input required maxLength={160} value={topik} onChange={(event) => setTopik(event.target.value)} className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder="Contoh: kebijakan pangan nasional" />
+            {mode === "BEDAH_BAHASA" ? "Isu atau pertanyaan yang ingin dibaca" : "Topik yang ingin dibandingkan"}
+            <input required maxLength={160} value={topik} onChange={(event) => setTopik(event.target.value)} className="mt-1 min-h-11 w-full border border-hitam-300 bg-white px-3 text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder="Contoh: bagaimana kebijakan pangan dibingkai?" />
           </label>
           <label className="block text-sm font-semibold text-hitam-800">
-            URL sumber
-            <textarea required rows={5} value={urlsText} onChange={(event) => setUrlsText(event.target.value)} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={"https://media.id/berita-1\nhttps://media.id/berita-2"} />
-            <span className="mt-1 block font-normal text-hitam-500">{jumlahUrl}/5 URL · Satu URL per baris. Gunakan halaman web publik, bukan file unduhan.</span>
+            {mode === "BEDAH_BAHASA" ? "URL artikel" : "URL artikel (satu per baris)"}
+            <textarea required rows={mode === "BEDAH_BAHASA" ? 3 : 5} value={urlsText} onChange={(event) => setUrlsText(event.target.value)} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={mode === "BEDAH_BAHASA" ? "https://media.id/berita-yang-ingin-dibaca" : "https://media.id/berita-1\nhttps://media.id/berita-2"} />
+            <span className="mt-1 block font-normal text-hitam-500">
+              {mode === "BEDAH_BAHASA" ? `${Math.min(jumlahUrl, 1)}/1 artikel` : `${jumlahUrl}/5 artikel · minimal 2`}
+              {" · "}Gunakan halaman web publik yang bisa dibaca tanpa login.
+            </span>
           </label>
           <button type="submit" disabled={busy || !hasKey || !encryptionReady || !databaseReady} className="min-h-11 border border-hitam-900 bg-hitam-900 px-5 font-semibold text-white transition-colors hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? "Menganalisis sumber…" : "Mulai analisis"}
+            {busy ? "Membaca artikel…" : mode === "BEDAH_BAHASA" ? "Bedah artikel" : "Bandingkan artikel"}
           </button>
           {!hasKey && databaseReady && <p className="text-sm text-gmnimerah-700">Atur API key AI sebelum memulai analisis.</p>}
           {hasKey && !encryptionReady && <p className="text-sm text-gmnimerah-700">Pengelola situs perlu memulihkan konfigurasi keamanan Radar sebelum analisis bisa dilanjutkan.</p>}
@@ -270,7 +311,10 @@ export function RadarDashboard({
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-4">
                 <div className="min-w-0">
                   <Link href={`/dasbor/radar/analisis/${item.id}`} className="font-semibold text-hitam-900 underline decoration-hitam-300 underline-offset-4 hover:text-gmnimerah-700">{item.topik}</Link>
-                  <p className="mt-1 text-xs text-hitam-500">{tanggal(item.createdAt)} · {item._count.sumber} sumber · {item._count.pola} pola</p>
+                  <p className="mt-1 text-xs text-hitam-500">
+                    {tanggal(item.createdAt)} · {item.mode === "BEDAH_BAHASA" ? "Bedah bahasa" : "Bandingkan sumber"} · {item._count.sumber} artikel
+                    {item.mode === "BEDAH_BAHASA" ? ` · ${item._count.catatanBahasa} catatan` : ` · ${item._count.pola} pola`}
+                  </p>
                   {item.status === "GAGAL" && <p className="mt-1 text-xs text-gmnimerah-700">{pesanRadar(item.errorCode)}</p>}
                 </div>
                 <span className={`border px-2 py-1 font-mono text-[10px] uppercase tracking-wide ${item.status === "SELESAI" ? "border-green-700/40 text-green-800" : item.status === "GAGAL" ? "border-gmnimerah-500/50 text-gmnimerah-700" : "border-hitam-300 text-hitam-600"}`}>{STATUS[item.status] ?? item.status}</span>

@@ -44,8 +44,19 @@ export async function POST(request: Request) {
   const laporan = await prisma.radarLaporan.findFirst({
     where: { id, userId: access.user.id, status: "SELESAI" },
     include: {
+      catatanBahasa: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          jenis: true,
+          judul: true,
+          kutipan: true,
+          analisis: true,
+          pembacaanAlternatif: true,
+          saranVerifikasi: true,
+        },
+      },
       sumber: { where: { status: "BERHASIL" }, select: { id: true, url: true, judul: true, tanggal: true, ringkasan: true } },
-      pola: { select: { jenis: true, judul: true, deskripsi: true, confidence: true, sumberIds: true } },
+      pola: { select: { jenis: true, judul: true, deskripsi: true, sumberIds: true } },
       chatSesi: { orderBy: { createdAt: "desc" }, take: 12, select: { role: true, pesan: true } },
     },
   });
@@ -66,10 +77,12 @@ export async function POST(request: Request) {
       dekripsiApiKey(key.encryptedKey),
       {
         topik: laporan.topik,
+        mode: laporan.mode,
         ringkasan: laporan.ringkasanAi,
         kajian: laporan.kajianSiapPakai,
         sumber: laporan.sumber,
         pola: laporan.pola,
+        catatanBahasa: laporan.catatanBahasa,
       },
       message,
       history,

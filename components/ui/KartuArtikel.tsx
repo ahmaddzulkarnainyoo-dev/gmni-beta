@@ -40,6 +40,7 @@ export function KartuArtikel({
           judul={judul}
           aspect="16/10"
           sizes="(min-width: 1024px) 33vw, 100vw"
+          classNameGambar="transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none"
         />
       )}
       <div className="flex flex-col gap-1.5 p-4">
@@ -82,17 +83,13 @@ export function KartuArtikel({
     return (
       <article
         className={cn(
-          "group flex flex-col overflow-hidden border border-hitam-100 bg-white transition-shadow hover:shadow-[4px_4px_0_0_var(--color-gmnimerah-500)]",
+          "group flex flex-col overflow-hidden border border-hitam-100 bg-white transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-hitam-200 hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none",
           className,
         )}
       >
-        <div
-          className="transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none"
-        >
-          <Link href={href} className="flex flex-1 flex-col">
-            {isi}
-          </Link>
-        </div>
+        <Link href={href} className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-gmnimerah-600">
+          {isi}
+        </Link>
       </article>
     );
   }

@@ -827,6 +827,15 @@ Ketentuan bagian ini menggantikan butir terdahulu yang bertentangan:
 
 Keputusan pemilik proyek menggantikan pembatasan permission pada §13.12: semua akun aktif yang sudah login dapat membuka dan menggunakan Radar Narasi, apa pun role-nya. Tamu yang belum login tetap tidak dapat mengakses. Laporan dan API key tetap bersifat pribadi per akun, dan analisis memerlukan API key AI milik pengguna (BYOK).
 
+### 13.14 Bedah Bahasa & Framing (2026-12-10)
+
+- Mode utama Radar adalah **Bedah Bahasa & Framing** untuk satu artikel: temuan harus menyertakan kutipan pendek yang cocok dengan judul atau isi sumber, penjelasan, kemungkinan pembacaan lain, dan saran verifikasi.
+- Radar boleh mengidentifikasi sinyal bahasa seperti diksi evaluatif, tarikan emosional, polarisasi, klaim tanpa atribusi jelas, aktor yang disamarkan, ketidaksesuaian judul dan isi, dilema palsu, atau repetisi persuasif.
+- Sinyal bahasa bukan bukti niat atau vonis bahwa artikel/media adalah propaganda. Jangan tampilkan skor propaganda atau peringkat outlet. Bedakan narasi redaksi dari kutipan narasumber dan tampilkan keterbatasan analisis.
+- Isi artikel penuh tidak disimpan. Database hanya menyimpan metadata sumber, kutipan singkat yang dipakai sebagai bukti, ringkasan, catatan analisis, dan saran verifikasi.
+- Mode **Bandingkan Sumber** tetap tersedia sebagai analisis terpisah untuk 2–5 artikel. Laporan lama tanpa mode eksplisit diperlakukan sebagai laporan perbandingan agar tetap kompatibel.
+- Arah visual: meja baca redaksi dengan hierarki editorial, kertas hangat, tinta hitam, aksen merah GMNI, dan anotasi kutipan. Tampilkan bukti sebelum interpretasi; hindari kartu metrik dekoratif dan visualisasi yang tidak membantu keputusan.
+
 ## 14. LAMPIRAN
 
 ### 13.1 Istilah Kunci

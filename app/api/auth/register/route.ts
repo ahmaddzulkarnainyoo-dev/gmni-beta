@@ -26,6 +26,21 @@ function lewatBatas(ip: string): boolean {
   return true;
 }
 
+function kodePrisma(error: unknown): string | null {
+  return error instanceof Prisma.PrismaClientKnownRequestError
+    ? error.code
+    : null;
+}
+
+function pesanBenturanUnik(error: Prisma.PrismaClientKnownRequestError): string {
+  const target = error.meta?.target;
+  const kolom = Array.isArray(target) ? target.join(" ") : String(target ?? "");
+  if (kolom.includes("nim")) return "NIM ini sudah terdaftar. Periksa kembali NIM atau hubungi Admin Redaksi.";
+  if (kolom.includes("email")) return "Email ini sudah digunakan. Coba alamat email lain atau hubungi Admin Redaksi.";
+  if (kolom.includes("username")) return "Username ini sudah digunakan. Pilih username lain.";
+  return "Sebagian data akun sudah terdaftar. Periksa NIM, email, dan username, lalu coba masuk bila sebelumnya sudah mendaftar.";
+}
+
 async function pastikanBelumTerdaftar(
   nim: string,
   email: string,
@@ -51,6 +66,8 @@ async function pastikanBelumTerdaftar(
  *    Admin Redaksi di /admin/pengguna sebelum bisa login.
  */
 export async function POST(request: Request) {
+  const requestId = globalThis.crypto.randomUUID();
+  let tahap = "menerima_formulir";
   try {
     const body = (await request.json()) as {
       token?: string;
@@ -97,6 +114,7 @@ export async function POST(request: Request) {
       cabangDpc,
       komisariat,
     });
+    tahap = "memvalidasi_formulir";
     const erorValidasi = validasiRegistrasi(dataRegistrasi);
     if (erorValidasi) {
       return NextResponse.json(
@@ -115,6 +133,7 @@ export async function POST(request: Request) {
       );
     }
 
+    tahap = "memeriksa_data_terdaftar";
     const erorUnik = await pastikanBelumTerdaftar(nim, email, username);
     if (erorUnik) {
       return NextResponse.json({ error: erorUnik }, { status: 409 });
@@ -125,6 +144,7 @@ export async function POST(request: Request) {
     let pengundang: { id: string; email: string } | null = null;
     let undanganGlobalId: string | null = null;
     if (token) {
+      tahap = "memeriksa_undangan";
       const undanganGlobal = await prisma.tokenUndangan.findUnique({
         where: { token },
         include: { dibuatOleh: { select: { id: true, email: true, statusAkun: true } } },
@@ -157,6 +177,7 @@ export async function POST(request: Request) {
       );
     }
 
+    tahap = "memeriksa_peran_kader";
     const role = await prisma.role.findUnique({ where: { nama: ROLE_KONTRIBUTOR } });
     if (!role) {
       return NextResponse.json(
@@ -165,12 +186,14 @@ export async function POST(request: Request) {
       );
     }
 
+    tahap = "mengenkripsi_sandi";
     const passwordHash = await hash(password, 12);
 
     // Mode invite: kader baru langsung AKTIF. Token global ditandai dipakai;
     // token legacy kader dikosongkan (sekali pakai).
     if (pengundang) {
       let kaderUndang;
+      tahap = "menyimpan_akun_undangan";
       try {
         kaderUndang = await prisma.$transaction(
           async (tx) => {
@@ -214,13 +237,12 @@ export async function POST(request: Request) {
         throw error;
       }
 
-      console.log(
-        `[registrasi] Kader baru terdaftar (undang): ${kaderUndang.email} (diundang: ${pengundang.email})`,
-      );
+      console.log(`[registrasi] Akun undangan berhasil dibuat; ref=${requestId}`);
       return NextResponse.json({ ok: true, email: kaderUndang.email, mode: "undang" });
     }
 
     // Mode pendaftaran terbuka: akun PENDING, menunggu verifikasi admin.
+    tahap = "menyimpan_akun_pendaftaran";
     const kader = await prisma.user.create({
       data: {
         namaLengkap: dataRegistrasi.namaLengkap,
@@ -247,12 +269,31 @@ export async function POST(request: Request) {
       })
       .catch(() => undefined);
 
-    console.log(`[registrasi] Pendaftar baru menunggu verifikasi: ${kader.email}`);
+    console.log(`[registrasi] Pendaftaran baru menunggu verifikasi; ref=${requestId}`);
     return NextResponse.json({ ok: true, email: kader.email, mode: "verifikasi" });
   } catch (error) {
-    console.error("[registrasi] Gagal:", error);
+    const prismaCode = kodePrisma(error);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && prismaCode === "P2002") {
+      console.info(`[registrasi] Data berbenturan (${tahap}); ref=${requestId}`);
+      return NextResponse.json(
+        { error: pesanBenturanUnik(error), reference: requestId },
+        { status: 409 },
+      );
+    }
+
+    // Catat tahap dan kode teknis agar kegagalan produksi dapat ditelusuri
+    // tanpa menyimpan data pendaftar, isi formulir, atau sandi ke log.
+    console.error(
+      `[registrasi] Gagal pada tahap ${tahap}; ref=${requestId}; prisma=${prismaCode ?? "non-prisma"}`,
+    );
+    const databaseTidakTersedia = ["P1001", "P1002", "P1008", "P1017"].includes(prismaCode ?? "");
     return NextResponse.json(
-      { error: "Terjadi kesalahan pada server. Coba beberapa saat lagi." },
+      {
+        error: databaseTidakTersedia
+          ? "Layanan pendaftaran sedang sulit terhubung ke database. Data belum berhasil dikirim; tunggu sebentar lalu coba lagi."
+          : "Pendaftaran belum berhasil diproses. Coba lagi beberapa saat. Jika masih gagal, hubungi Admin Redaksi dan sertakan kode bantuan ini.",
+        reference: requestId,
+      },
       { status: 500 },
     );
   }

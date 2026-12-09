@@ -76,10 +76,19 @@ export async function GET(request: Request) {
         where: { kaderId: user.id },
         orderBy: { createdAt: "desc" },
         take: 30,
-        include: {
+        select: {
+          id: true,
+          tanggalBayar: true,
+          jumlahMinggu: true,
+          totalNominal: true,
+          metode: true,
+          status: true,
+          catatan: true,
+          alasanPenolakan: true,
+          createdAt: true,
           bukti: { select: { id: true, namaFile: true } },
           alokasi: {
-            include: {
+            select: {
               iuranKas: { select: { mingguMulai: true } },
             },
             orderBy: { iuranKas: { mingguMulai: "asc" } },
@@ -130,9 +139,15 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("[kas] Gagal memuat ringkasan kader:", error);
+    const skemaBelumSinkron =
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2022";
     return NextResponse.json(
-      { error: "Data kas belum dapat dimuat. Coba lagi sebentar." },
-      { status: 500 },
+      {
+        error: skemaBelumSinkron
+          ? "Pengaturan data iuran di server belum sinkron. Muat ulang halaman; jika masalah berlanjut, hubungi admin."
+          : "Data kas belum dapat dimuat. Periksa koneksi lalu coba lagi.",
+      },
+      { status: skemaBelumSinkron ? 503 : 500 },
     );
   }
 }

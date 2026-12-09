@@ -18,6 +18,7 @@ export default async function RadarAnalisisPage({
     select: {
       id: true,
       topik: true,
+      mode: true,
       status: true,
       ringkasanAi: true,
       kajianSiapPakai: true,
@@ -28,8 +29,21 @@ export default async function RadarAnalisisPage({
         select: { id: true, url: true, judul: true, ringkasan: true, tanggal: true, status: true, errorCode: true },
       },
       pola: {
-        orderBy: { confidence: "desc" },
-        select: { id: true, jenis: true, judul: true, deskripsi: true, confidence: true, sumberIds: true },
+        orderBy: { jenis: "asc" },
+        select: { id: true, jenis: true, judul: true, deskripsi: true, sumberIds: true },
+      },
+      catatanBahasa: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          sumberId: true,
+          jenis: true,
+          judul: true,
+          kutipan: true,
+          analisis: true,
+          pembacaanAlternatif: true,
+          saranVerifikasi: true,
+        },
       },
       chatSesi: {
         orderBy: { createdAt: "asc" },

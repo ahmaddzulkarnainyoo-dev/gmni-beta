@@ -96,12 +96,13 @@ export function PanelKasKader() {
   const [tahunKalender, setTahunKalender] = useState(() => Number(tanggalWib(new Date()).slice(0, 4)));
 
   async function muatData() {
+    setMemuat(true);
     try {
       const body = await ambilDataKas(tahunKalender);
       setEror(null);
       setData(body);
-    } catch {
-      setEror("Tidak dapat menghubungi server untuk memuat kas.");
+    } catch (error) {
+      setEror(error instanceof Error ? error.message : "Data iuran belum dapat dimuat. Coba lagi.");
     } finally {
       setMemuat(false);
     }
@@ -109,7 +110,10 @@ export function PanelKasKader() {
 
   useEffect(() => {
     let dibatalkan = false;
-    void ambilDataKas()
+    setMemuat(true);
+    setEror(null);
+    setData(null);
+    void ambilDataKas(tahunKalender)
       .then((body) => {
         if (dibatalkan) return;
         setEror(null);
@@ -142,12 +146,14 @@ export function PanelKasKader() {
     if (!Number.isFinite(akhir.getTime()) || akhir.getUTCFullYear() > 9998) {
       return { total: null, pesan: "Rentang minggu berada di luar tanggal yang didukung." };
     }
-    if (!data) return { total: null, pesan: "Tarif belum dimuat." };
+    if (!data) return { total: null, pesan: memuat ? "Mengambil tarif iuran…" : "Data tarif belum tersedia." };
     const total = totalNominalUntukRentang(data.tarif, mulai, jumlah);
     if (total === null) {
       return {
         total: null,
-        pesan: "Tarif belum tersedia atau total melebihi batas transaksi yang didukung.",
+        pesan: data.tarif.length === 0
+          ? "Tarif iuran belum diatur bendahara. Pengajuan akan dibuka setelah tarif tersedia."
+          : "Tarif belum tersedia untuk minggu yang dipilih atau total melebihi batas transaksi.",
       };
     }
     return { total, pesan: null };
@@ -200,7 +206,7 @@ export function PanelKasKader() {
         <div className="mt-3 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
           <p className="font-bold text-hitam-900">Cara mengajukan iuran:</p>
           <ol className="mt-1 list-inside list-decimal space-y-0.5">
-            <li>Transfer ke rekening atau QRIS resmi di bawah.</li>
+            <li>{data?.konfigurasiKas ? "Transfer ke rekening atau QRIS resmi yang tercantum di bawah." : "Tunggu rekening atau QRIS resmi ditampilkan sebelum membayar."}</li>
             <li>Pilih Senin sebagai awal minggu dan jumlah minggu yang dibayar.</li>
             <li>Isi tanggal pembayaran, unggah bukti asli maksimal 5 MB, lalu kirim.</li>
             <li>Tunggu verifikasi bendahara; status berubah lunas setelah disetujui.</li>
@@ -209,9 +215,12 @@ export function PanelKasKader() {
       </header>
 
       {eror && (
-        <p role="alert" className="mt-4 border-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm font-semibold text-gmnimerah-700">
-          {eror}
-        </p>
+        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm font-semibold text-gmnimerah-700">
+          <p>{eror}</p>
+          <button type="button" onClick={() => void muatData()} disabled={memuat} className="min-h-10 border border-gmnimerah-700 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest disabled:opacity-50">
+            {memuat ? "Memuat…" : "Coba muat lagi"}
+          </button>
+        </div>
       )}
       {info && (
         <p role="status" className="mt-4 border-2 border-hitam-900 bg-kertas-100 px-3 py-2 text-sm font-semibold text-hitam-800">
@@ -232,6 +241,12 @@ export function PanelKasKader() {
           </div>
           {data.konfigurasiKas.qrisUrl && <img src={data.konfigurasiKas.qrisUrl} alt="QRIS iuran kas" className="h-40 w-40 border-2 border-hitam-900 object-contain" />}
         </section>
+      )}
+      {data && !data.konfigurasiKas && (
+        <p role="status" className="mt-6 border-l-4 border-amber-500 bg-amber-50 px-3 py-3 text-sm leading-relaxed text-hitam-800">
+          <strong className="block text-hitam-900">Cara pembayaran belum tersedia.</strong>
+          Bendahara belum mengatur rekening atau QRIS resmi. Hubungi bendahara sebelum membayar; jangan transfer ke rekening yang tidak ditampilkan di halaman ini.
+        </p>
       )}
 
       <section className="mt-6 border-2 border-hitam-900 bg-white p-4 md:p-5">
@@ -286,7 +301,7 @@ export function PanelKasKader() {
               Total pengajuan
             </span>
             <span className="mt-1 block font-serif text-xl font-extrabold text-hitam-900">
-              {rupiah(pratinjau.total)}
+              {data ? rupiah(pratinjau.total) : memuat ? "Memuat total…" : "Total belum tersedia"}
             </span>
             {pratinjau.pesan && (
               <span className="mt-1 block text-xs text-hitam-500">{pratinjau.pesan}</span>
@@ -319,7 +334,7 @@ export function PanelKasKader() {
           </label>
           <button
             type="submit"
-            disabled={mengirim || memuat || pratinjau.total === null}
+            disabled={mengirim || memuat || pratinjau.total === null || !data?.konfigurasiKas}
             className="bg-gmnimerah-500 px-5 py-3 text-sm font-bold uppercase tracking-wide text-white hover:bg-gmnimerah-600 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
           >
             {mengirim ? "Mengirim bukti..." : "Kirim untuk Verifikasi"}

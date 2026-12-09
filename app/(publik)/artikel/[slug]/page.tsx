@@ -110,13 +110,10 @@ export default async function HalamanArtikel({
   const nextCursor = hasMore ? komentarHalaman[KOMENTAR_TAKE - 1]?.id : null;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+    <div className="mx-auto max-w-6xl px-4 py-7 md:py-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,760px)_260px] lg:justify-between">
         <article className="min-w-0">
           <header>
-          <div className="mt-4 mb-6">
-            <HeroGambarArtikel src={artikel.gambarUtama} judul={artikel.judul} preload />
-          </div>
         <Link
           href={`/berita/${artikel.kategori.slug}`}
           className="inline-block"
@@ -127,7 +124,13 @@ export default async function HalamanArtikel({
           {artikel.judul}
         </h1>
 
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-y-2 border-hitam-900 py-3">
+        {artikel.ringkasan && (
+          <p className="mt-4 max-w-[62ch] font-serif text-lg leading-relaxed text-hitam-600 md:text-xl">
+            {artikel.ringkasan}
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hitam-200 py-3">
           {byline.href ? (
             <Link
               href={byline.href}
@@ -153,9 +156,14 @@ export default async function HalamanArtikel({
           )}
           <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400">{estimasiWaktuBaca(artikel.konten)} menit baca</span>
         </div>
+        {artikel.gambarUtama && (
+          <div className="mt-6 mb-8">
+            <HeroGambarArtikel src={artikel.gambarUtama} judul={artikel.judul} preload />
+          </div>
+        )}
       </header>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-y-2 border-hitam-900 py-4" role="group" aria-label="Aksi artikel">
+      <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-hitam-200 py-3" role="group" aria-label="Aksi artikel">
         <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-2"><TombolApresiasi artikelId={artikel.id} /></div>
         <div className="flex min-h-11 items-center"><TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} /></div>
         <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-3"><TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} /></div>

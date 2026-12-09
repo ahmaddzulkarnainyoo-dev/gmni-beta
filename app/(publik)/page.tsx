@@ -17,23 +17,20 @@ export default async function Beranda() {
     terbaru.find((a) => a.kategori.slug === "marhaenisme") ?? null;
   return (
     <>
-      <section className="border-b-4 border-hitam-900 bg-kertas-150">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-[1.2fr_0.8fr] md:py-16">
+      <section className="border-b border-hitam-200 bg-kertas-150">
+        <div className="mx-auto grid max-w-6xl gap-5 px-4 py-8 md:grid-cols-[1.2fr_0.8fr] md:items-center md:gap-8 md:py-10">
           <div>
             <KickerLabel>Suara Rakyat Kecil</KickerLabel>
-            <h1 className="mt-4 font-serif text-4xl font-extrabold leading-[1.05] text-hitam-900 md:text-6xl">
+            <h1 className="mt-3 max-w-3xl font-serif text-3xl font-extrabold leading-[1.08] tracking-tight text-hitam-900 sm:text-4xl md:text-5xl">
               Bersuara untuk <span className="italic">Marhaen</span>,<br />
               Menyala untuk Indonesia.
             </h1>
-            <DividerTrisila className="mt-6" lebar="h-1.5 w-12" />
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-hitam-500 md:text-lg">
-              info Marhaen adalah portal berita milik GMNI: oposisi kritis
-              terhadap kebijakan pemerintah, ditulis oleh kader
-              terverifikasi, dikurasi oleh redaksi. Trisila adalah garis
-              perjuangan kami — Sosio-nasionalisme, Sosio-demokrasi,
-              Ketuhanan.
+            <DividerTrisila className="mt-4" lebar="h-1 w-10" />
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-hitam-600 sm:text-base md:text-lg">
+              Ruang berita dan gagasan kader GMNI yang berpihak pada rakyat kecil,
+              berangkat dari Trisila, dan dikurasi oleh redaksi.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               <Tombol href="/berita" varian="primer" ukuran="besar">
                 Mulai Membaca
               </Tombol>
@@ -42,16 +39,22 @@ export default async function Beranda() {
               </Tombol>
             </div>
           </div>
-          <div className="hidden place-items-center md:grid">
-            <div className="grid aspect-square w-64 place-items-center rounded-full border-2 border-gmnimerah-500">
-              <LogoGMNI warne="hitam" className="h-32 w-32" />
+          <div className="hidden justify-self-end md:block">
+            <div className="max-w-xs border-l-2 border-gmnimerah-500 pl-5">
+              <LogoGMNI warne="hitam" className="h-12 w-12" />
+              <p className="mt-4 font-serif text-xl font-bold leading-snug text-hitam-800">
+                Sosio-nasionalisme. Sosio-demokrasi. Ketuhanan.
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-hitam-500">
+                Tiga asas perjuangan yang menuntun suara dan kerja kami.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-12">
-        <div className="flex items-end justify-between border-b-2 border-hitam-900 pb-3">
+      <section className="mx-auto max-w-6xl px-4 pt-8 md:pt-10">
+        <div className="flex items-end justify-between border-b border-hitam-200 pb-3">
           <div>
             <KickerLabel>Terbitan Terkini</KickerLabel>
             <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900 md:text-3xl">
@@ -76,7 +79,7 @@ export default async function Beranda() {
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             {unggulan && (
               <KartuArtikel
                 varian="besar"
@@ -87,7 +90,7 @@ export default async function Beranda() {
                 penulis={bylineArtikel(unggulan).nama}
                 gambar={unggulan.gambarUtama}
                 slug={unggulan.slug}
-                className="md:col-span-2 md:row-span-2"
+                className="sm:col-span-2 lg:row-span-2"
               />
             )}
             {lainnya.map((a) => (
@@ -108,7 +111,7 @@ export default async function Beranda() {
 
       {terpopuler.length > 0 && (
         <section className="mx-auto mt-14 max-w-6xl px-4">
-          <div className="flex items-end justify-between border-b-2 border-hitam-900 pb-3">
+          <div className="flex items-end justify-between border-b border-hitam-200 pb-3">
             <div>
               <KickerLabel>Apresiasi Pembaca</KickerLabel>
               <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900 md:text-3xl">

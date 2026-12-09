@@ -14,12 +14,14 @@ export function HeroGambarArtikel({
   aspect = "16/9",
   sizes = "(min-width: 1024px) 72vw, 100vw",
   preload = false,
+  classNameGambar,
 }: {
   src: string | null;
   judul: string;
   aspect?: "16/9" | "16/10";
   sizes?: string;
   preload?: boolean;
+  classNameGambar?: string;
 }) {
   const [srcGagal, setSrcGagal] = useState<string | null>(null);
   const [cobaLagi, setCobaLagi] = useState<boolean>(false);
@@ -82,7 +84,7 @@ export function HeroGambarArtikel({
         fill
         sizes={sizes}
         preload={preload}
-        className="object-cover"
+        className={`object-cover ${classNameGambar ?? ""}`}
         onError={() => setSrcGagal(src)}
       />
     </div>

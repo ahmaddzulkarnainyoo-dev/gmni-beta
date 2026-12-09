@@ -96,8 +96,9 @@
 @layer components {
   .konten-artikel {
     color: var(--color-hitam-700);
-    font-size: 1.0625rem;
-    line-height: 1.75;
+    max-width: 70ch;
+    font-size: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
+    line-height: 1.82;
   }
 
   .reader-shell {

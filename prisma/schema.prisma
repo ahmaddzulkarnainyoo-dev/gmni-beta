@@ -163,6 +163,22 @@ enum JenisRadarPola {
   KLUSTER_NARASI
 }
 
+enum ModeRadar {
+  BEDAH_BAHASA
+  BANDINGKAN_SUMBER
+}
+
+enum JenisRadarCatatanBahasa {
+  DIKSI_EVALUATIF
+  TARIKAN_EMOSIONAL
+  POLARISASI
+  KLAIM_TANPA_ATRIBUSI
+  AKTOR_TERSAMARKAN
+  JUDUL_TAK_SEJALAN
+  DILEMA_PALSU
+  REPETISI_PERSUASIF
+}
+
 enum RoleRadarChat {
   USER
   ASSISTANT
@@ -1253,6 +1269,7 @@ model RadarLaporan {
   id               String            @id @default(cuid())
   userId           String
   topik            String            @db.VarChar(160)
+  mode             ModeRadar         @default(BANDINGKAN_SUMBER)
   status           StatusRadarLaporan @default(PROSES)
   ringkasanAi      String?           @db.Text
   kajianSiapPakai  String?           @db.Text
@@ -1262,6 +1279,7 @@ model RadarLaporan {
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   sumber           RadarSumber[]
   pola             RadarPola[]
+  catatanBahasa    RadarCatatanBahasa[]
   chatSesi         RadarChatSesi[]
 
   @@index([userId, status, createdAt])
@@ -1277,8 +1295,27 @@ model RadarSumber {
   status    StatusRadarSumber
   errorCode String?
   laporan   RadarLaporan     @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+  catatanBahasa RadarCatatanBahasa[]
 
   @@index([laporanId, status])
+}
+
+model RadarCatatanBahasa {
+  id                    String                  @id @default(cuid())
+  laporanId             String
+  sumberId              String
+  jenis                 JenisRadarCatatanBahasa
+  judul                 String                  @db.VarChar(120)
+  kutipan               String                  @db.VarChar(500)
+  analisis              String                  @db.Text
+  pembacaanAlternatif   String                  @db.Text
+  saranVerifikasi       String                  @db.Text
+  createdAt             DateTime                @default(now())
+  laporan               RadarLaporan            @relation(fields: [laporanId], references: [id], onDelete: Cascade)
+  sumber                RadarSumber             @relation(fields: [sumberId], references: [id], onDelete: Cascade)
+
+  @@index([laporanId, jenis])
+  @@index([sumberId])
 }
 
 model RadarPola {

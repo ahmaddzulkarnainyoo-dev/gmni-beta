@@ -41,12 +41,12 @@ export default async function HalamanBerita() {
         <h1 className="mt-2 font-serif text-3xl font-extrabold text-hitam-900 md:text-4xl">
           Berita
         </h1>
-        <nav aria-label="Pilih kanal berita" className="mt-4 flex flex-wrap gap-2">
+        <nav aria-label="Pilih kanal berita" className="mt-4 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {kategori.map((k) => (
             <Link
               key={k.slug}
               href={`/berita/${k.slug}`}
-              className="border border-hitam-900 bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 transition-colors hover:bg-gmnimerah-500 hover:text-white"
+              className="shrink-0 rounded-full border border-hitam-200 bg-white px-3.5 py-2 font-sans text-xs font-semibold text-hitam-700 transition-colors hover:border-gmnimerah-500 hover:bg-gmnimerah-50 hover:text-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
             >
               {k.nama}
             </Link>
@@ -65,7 +65,7 @@ export default async function HalamanBerita() {
         </div>
       ) : (
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-5">
             {artikel.map((a) => (
               <KartuArtikel
                 key={a.id}

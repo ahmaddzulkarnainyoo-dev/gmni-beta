@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { StatusRadarLaporan, StatusRadarSumber } from "@prisma/client";
+import { ModeRadar, StatusRadarLaporan, StatusRadarSumber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRadarAccess } from "@/lib/radar-access";
 import { dekripsiApiKey, radarEncryptionReady } from "@/lib/ai-keys";
-import { analisisRadar } from "@/lib/ai-analyze";
+import { analisisBahasaRadar, analisisRadar } from "@/lib/ai-analyze";
 import { scrapeUrl, ScrapeError } from "@/lib/scrape";
 import { pesanRadar, RADAR_ERROR } from "@/lib/radar-errors";
 import { lewatRateLimit } from "@/lib/rate-limit";
@@ -33,10 +33,11 @@ export async function GET() {
     select: {
       id: true,
       topik: true,
+      mode: true,
       status: true,
       errorCode: true,
       createdAt: true,
-      _count: { select: { pola: true, sumber: true } },
+      _count: { select: { pola: true, sumber: true, catatanBahasa: true } },
     },
   });
   return NextResponse.json({ laporan });
@@ -52,18 +53,32 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { topik?: unknown; urls?: unknown };
+  let body: { mode?: unknown; topik?: unknown; urls?: unknown };
   try {
-    body = (await request.json()) as { topik?: unknown; urls?: unknown };
+    body = (await request.json()) as { mode?: unknown; topik?: unknown; urls?: unknown };
   } catch {
     return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
   }
+  const mode = body.mode;
   const topik = typeof body.topik === "string" ? body.topik.trim() : "";
   const urls = Array.isArray(body.urls)
     ? [...new Set(body.urls.filter((url): url is string => typeof url === "string").map((url) => url.trim()).filter(Boolean))]
     : [];
-  if (!topik || topik.length > 160 || urls.length < 1 || urls.length > 5) {
-    return NextResponse.json({ error: "Topik wajib diisi dan analisis memerlukan 1 sampai 5 URL unik." }, { status: 400 });
+  if (
+    !topik ||
+    topik.length > 160 ||
+    (mode !== ModeRadar.BEDAH_BAHASA && mode !== ModeRadar.BANDINGKAN_SUMBER) ||
+    (mode === ModeRadar.BEDAH_BAHASA && urls.length !== 1) ||
+    (mode === ModeRadar.BANDINGKAN_SUMBER && (urls.length < 2 || urls.length > 5))
+  ) {
+    return NextResponse.json(
+      {
+        error: mode === ModeRadar.BEDAH_BAHASA
+          ? "Pertanyaan wajib diisi dan Bedah Bahasa memerlukan tepat 1 URL artikel."
+          : "Pilih mode analisis, lalu masukkan 2 sampai 5 URL unik untuk membandingkan sumber.",
+      },
+      { status: 400 },
+    );
   }
 
   const now = new Date();
@@ -79,7 +94,12 @@ export async function POST(request: Request) {
   if (!key) return NextResponse.json({ error: pesanRadar("API_KEY_KOSONG") }, { status: 400 });
 
   const laporan = await prisma.radarLaporan.create({
-    data: { userId: access.user.id, topik, status: StatusRadarLaporan.PROSES },
+    data: {
+      userId: access.user.id,
+      topik,
+      mode,
+      status: StatusRadarLaporan.PROSES,
+    },
     select: { id: true },
   });
 
@@ -118,40 +138,77 @@ export async function POST(request: Request) {
     );
     if (!usable.length) throw new Error("RADAR_ANALISIS_GAGAL");
 
-    const result = await analisisRadar(
-      key.provider,
-      key.model,
-      dekripsiApiKey(key.encryptedKey),
-      topik,
-      usable,
-    );
-    await prisma.$transaction([
-      ...result.sumber.map((item) =>
+    if (mode === ModeRadar.BEDAH_BAHASA) {
+      const result = await analisisBahasaRadar(
+        key.provider,
+        key.model,
+        dekripsiApiKey(key.encryptedKey),
+        topik,
+        usable[0],
+      );
+      await prisma.$transaction([
         prisma.radarSumber.updateMany({
-          where: { id: item.sourceId, laporanId: laporan.id },
-          data: { ringkasan: item.ringkasan },
+          where: { id: usable[0].id, laporanId: laporan.id },
+          data: { ringkasan: result.ringkasan },
         }),
-      ),
-      prisma.radarPola.createMany({
-        data: result.pola.map((item) => ({
-          laporanId: laporan.id,
-          jenis: item.jenis,
-          judul: item.judul,
-          deskripsi: item.deskripsi,
-          confidence: item.confidence,
-          sumberIds: item.sumberIds,
-        })),
-      }),
-      prisma.radarLaporan.update({
-        where: { id: laporan.id },
-        data: {
-          status: StatusRadarLaporan.SELESAI,
-          ringkasanAi: result.ringkasan,
-          kajianSiapPakai: result.kajian,
-          errorCode: null,
-        },
-      }),
-    ]);
+        prisma.radarCatatanBahasa.createMany({
+          data: result.catatan.map((item) => ({
+            laporanId: laporan.id,
+            sumberId: usable[0].id,
+            jenis: item.jenis,
+            judul: item.judul,
+            kutipan: item.kutipan,
+            analisis: item.analisis,
+            pembacaanAlternatif: item.pembacaanAlternatif,
+            saranVerifikasi: item.saranVerifikasi,
+          })),
+        }),
+        prisma.radarLaporan.update({
+          where: { id: laporan.id },
+          data: {
+            status: StatusRadarLaporan.SELESAI,
+            ringkasanAi: result.ringkasan,
+            kajianSiapPakai: result.nasihatPembaca.map((item) => `- ${item}`).join("\n"),
+            errorCode: null,
+          },
+        }),
+      ]);
+    } else {
+      const result = await analisisRadar(
+        key.provider,
+        key.model,
+        dekripsiApiKey(key.encryptedKey),
+        topik,
+        usable,
+      );
+      await prisma.$transaction([
+        ...result.sumber.map((item) =>
+          prisma.radarSumber.updateMany({
+            where: { id: item.sourceId, laporanId: laporan.id },
+            data: { ringkasan: item.ringkasan },
+          }),
+        ),
+        prisma.radarPola.createMany({
+          data: result.pola.map((item) => ({
+            laporanId: laporan.id,
+            jenis: item.jenis,
+            judul: item.judul,
+            deskripsi: item.deskripsi,
+            confidence: item.confidence,
+            sumberIds: item.sumberIds,
+          })),
+        }),
+        prisma.radarLaporan.update({
+          where: { id: laporan.id },
+          data: {
+            status: StatusRadarLaporan.SELESAI,
+            ringkasanAi: result.ringkasan,
+            kajianSiapPakai: result.kajian,
+            errorCode: null,
+          },
+        }),
+      ]);
+    }
 
     return NextResponse.json({ ok: true, id: laporan.id }, { status: 201 });
   } catch (error) {

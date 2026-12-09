@@ -10,10 +10,11 @@ export const runtime = "nodejs";
 type LaporanRadarRingkas = {
   id: string;
   topik: string;
+  mode: string;
   status: string;
   errorCode: string | null;
   createdAt: Date;
-  _count: { pola: number; sumber: number };
+  _count: { pola: number; sumber: number; catatanBahasa: number };
 };
 
 export default async function RadarPage() {
@@ -36,10 +37,11 @@ export default async function RadarPage() {
         select: {
           id: true,
           topik: true,
+          mode: true,
           status: true,
           errorCode: true,
           createdAt: true,
-          _count: { select: { pola: true, sumber: true } },
+          _count: { select: { pola: true, sumber: true, catatanBahasa: true } },
         },
       }),
       prisma.aiApiKey.findUnique({

@@ -99,7 +99,7 @@ export async function SiteHeader() {
 
       {/* Masthead — wordmark media + bilah pencarian utama (gaya Google) */}
       <div className="border-b-[3px] border-double border-hitam-900 bg-kertas-50">
-        <div className="mx-auto flex max-w-6xl flex-col items-center px-4 py-8 sm:py-10 lg:py-12">
+        <div className="mx-auto flex max-w-6xl flex-col items-center px-4 py-5 sm:py-6 lg:py-7">
           <Link href="/" className="flex min-w-0 items-center gap-4 sm:gap-5 lg:gap-7" aria-label={SITE_NAME}>
             {/* Logo resmi GMNI (public/logo.png) */}
             <Image
@@ -108,20 +108,20 @@ export async function SiteHeader() {
               width={1456}
               height={1440}
               sizes="(min-width: 1024px) 96px, (min-width: 640px) 80px, 48px"
-              className="h-14 w-14 shrink-0 object-contain sm:h-22 sm:w-22 lg:h-28 lg:w-28"
+              className="h-12 w-12 shrink-0 object-contain sm:h-16 sm:w-16 lg:h-20 lg:w-20"
             />
             <div className="min-w-0 leading-none">
-              <p className="whitespace-nowrap font-serif text-[clamp(2rem,8vw,3.25rem)] font-bold leading-none tracking-tight text-hitam-900 sm:text-6xl lg:text-7xl">
+              <p className="whitespace-nowrap font-serif text-[clamp(1.8rem,7vw,2.8rem)] font-bold leading-none tracking-tight text-hitam-900 sm:text-5xl lg:text-6xl">
                 info <span className="text-red-600">Marhaen</span>
               </p>
-              <p className="mt-3 border-t border-hitam-900/35 pt-2.5 font-sans text-[9px] font-medium uppercase leading-relaxed tracking-[0.1em] text-hitam-600 sm:text-[11px] sm:tracking-[0.18em] lg:text-xs">
+              <p className="mt-2 border-t border-hitam-900/35 pt-2 font-sans text-[9px] font-medium uppercase leading-relaxed tracking-[0.1em] text-hitam-600 sm:text-[10px] sm:tracking-[0.16em] lg:text-[11px]">
                 {SITE_TAGLINE}
               </p>
             </div>
           </Link>
 
           {/* Pencarian utama — menonjol di bawah wordmark, lebar lega ala Google */}
-          <div className="mt-6 w-full max-w-2xl sm:mt-8">
+          <div className="mt-4 w-full max-w-2xl sm:mt-5">
             <PencarianCepat sembunyikanDiHalamanCari />
           </div>
         </div>

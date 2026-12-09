@@ -19,13 +19,23 @@ type Pola = {
   jenis: string;
   judul: string;
   deskripsi: string;
-  confidence: number;
   sumberIds: string[];
+};
+type CatatanBahasa = {
+  id: string;
+  sumberId: string;
+  jenis: string;
+  judul: string;
+  kutipan: string;
+  analisis: string;
+  pembacaanAlternatif: string;
+  saranVerifikasi: string;
 };
 type Pesan = { id: string; role: string; pesan: string; createdAt: string };
 type Laporan = {
   id: string;
   topik: string;
+  mode: string;
   status: string;
   ringkasanAi: string | null;
   kajianSiapPakai: string | null;
@@ -33,11 +43,23 @@ type Laporan = {
   createdAt: string;
   sumber: Sumber[];
   pola: Pola[];
+  catatanBahasa: CatatanBahasa[];
   chatSesi: Pesan[];
 };
 
-const VIEWS = ["Ringkasan", "Pola", "Linimasa", "Sumber", "Kajian"] as const;
-type View = (typeof VIEWS)[number];
+const COMPARISON_VIEWS = ["Ringkasan", "Pola", "Linimasa", "Sumber", "Kajian"];
+const LANGUAGE_VIEWS = ["Ringkasan", "Bedah bahasa", "Langkah verifikasi", "Sumber"];
+const LABEL_CATATAN: Record<string, string> = {
+  DIKSI_EVALUATIF: "Diksi evaluatif",
+  TARIKAN_EMOSIONAL: "Tarikan emosional",
+  POLARISASI: "Polarisasi",
+  KLAIM_TANPA_ATRIBUSI: "Klaim tanpa atribusi jelas",
+  AKTOR_TERSAMARKAN: "Aktor tersamarkan",
+  JUDUL_TAK_SEJALAN: "Judul dan isi tak sejalan",
+  DILEMA_PALSU: "Dilema palsu",
+  REPETISI_PERSUASIF: "Repetisi persuasif",
+};
+type View = string;
 
 function formatTanggal(nilai: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -49,6 +71,8 @@ function formatTanggal(nilai: string) {
 
 export function RadarDetail({ laporan }: { laporan: Laporan }) {
   const router = useRouter();
+  const isBedahBahasa = laporan.mode === "BEDAH_BAHASA";
+  const views = isBedahBahasa ? LANGUAGE_VIEWS : COMPARISON_VIEWS;
   const [view, setView] = useState<View>("Ringkasan");
   const [messages, setMessages] = useState<Pesan[]>(laporan.chatSesi);
   const [question, setQuestion] = useState("");
@@ -112,20 +136,38 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
   const idSumber = new Map(laporan.sumber.map((source) => [source.id, source]));
   const sumberBerhasil = laporan.sumber.filter((source) => source.status === "BERHASIL");
   const sumberGagal = laporan.sumber.length - sumberBerhasil.length;
-  const polaTerkuat = laporan.pola[0];
+  const langkahVerifikasi = (laporan.kajianSiapPakai ?? "")
+    .split("\n")
+    .map((item) => item.replace(/^\s*[-*]\s*/, "").trim())
+    .filter(Boolean);
 
   async function salinLaporan() {
     const teks = [
-      `Radar Narasi: ${laporan.topik}`,
+      `${isBedahBahasa ? "Bedah Bahasa & Framing" : "Radar Narasi"}: ${laporan.topik}`,
       `Dibuat: ${formatTanggal(laporan.createdAt)}`,
       "",
       "Ringkasan",
       laporan.ringkasanAi ?? "Belum tersedia.",
       "",
-      "Pola terindikasi",
-      ...laporan.pola.map((pattern) => `- ${pattern.judul} (${Math.round(pattern.confidence * 100)}%): ${pattern.deskripsi}`),
+      ...(isBedahBahasa
+        ? [
+            "Catatan bahasa",
+            ...laporan.catatanBahasa.flatMap((note) => [
+              `- ${LABEL_CATATAN[note.jenis] ?? note.jenis}: “${note.kutipan}”`,
+              `  Pembacaan: ${note.analisis}`,
+              `  Kemungkinan lain: ${note.pembacaanAlternatif}`,
+              `  Verifikasi: ${note.saranVerifikasi}`,
+            ]),
+            "",
+            "Langkah verifikasi lanjutan",
+            ...langkahVerifikasi.map((item) => `- ${item}`),
+          ]
+        : [
+            "Pola terindikasi",
+            ...laporan.pola.map((pattern) => `- ${pattern.judul}: ${pattern.deskripsi}`),
+          ]),
       "",
-      "Catatan: hasil ini merupakan indikasi otomatis dan tetap memerlukan verifikasi manual.",
+      "Catatan: temuan bahasa bukan bukti niat atau vonis propaganda. Verifikasi tetap diperlukan.",
     ].join("\n");
     await salin(teks);
   }
@@ -136,8 +178,10 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
         <Link href="/dasbor/radar" className="font-mono text-[11px] uppercase tracking-widest text-gmnimerah-700 underline underline-offset-4">Kembali ke Radar</Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-xs text-hitam-500">Kajian · {formatTanggal(laporan.createdAt)}</p>
-            <h1 className="mt-1 font-serif text-3xl font-bold text-hitam-900">{laporan.topik}</h1>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gmnimerah-700">
+              {isBedahBahasa ? "Bedah Bahasa & Framing" : "Bandingkan Sumber"} · {formatTanggal(laporan.createdAt)}
+            </p>
+            <h1 className="mt-2 max-w-3xl font-serif text-3xl font-bold leading-tight text-hitam-900 sm:text-4xl">{laporan.topik}</h1>
             <button type="button" onClick={salinLaporan} className="mt-3 min-h-10 border border-hitam-900 px-3 text-sm font-semibold text-hitam-900 hover:bg-kertas-100">{copied ? "Tersalin" : "Salin laporan"}</button>
           </div>
           <button type="button" disabled={deleting} onClick={hapusLaporan} className="min-h-10 border border-gmnimerah-600 px-3 text-sm font-semibold text-gmnimerah-700 hover:bg-gmnimerah-50 disabled:opacity-50">{deleting ? "Menghapus…" : "Hapus laporan"}</button>
@@ -148,13 +192,19 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
       {laporan.status === "GAGAL" && <p role="alert" className="border-l-4 border-gmnimerah-600 bg-gmnimerah-50 px-4 py-3 text-sm text-gmnimerah-800">{pesanRadar(laporan.errorCode)} Kembali ke Radar untuk mengirim analisis baru setelah memeriksa sumber dan pengaturan AI.</p>}
       {laporan.status === "PROSES" && <p role="status" className="border-l-4 border-hitam-400 bg-kertas-100 px-4 py-3 text-sm text-hitam-700">Analisis masih diproses. Muat ulang halaman beberapa saat lagi.</p>}
 
-      <section aria-label="Ringkasan hasil" className="grid grid-cols-2 gap-px border border-hitam-200 bg-hitam-200 sm:grid-cols-4">
-        {[
-          ["Sumber berhasil", `${sumberBerhasil.length}/${laporan.sumber.length}`],
-          ["Sumber gagal", sumberGagal.toString()],
-          ["Pola ditemukan", laporan.pola.length.toString()],
-          ["Indikasi terkuat", polaTerkuat ? `${Math.round(polaTerkuat.confidence * 100)}%` : "–"],
-        ].map(([label, value]) => (
+      <section aria-label="Ringkasan hasil" className={`grid grid-cols-2 gap-px border border-hitam-200 bg-hitam-200 ${isBedahBahasa ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+        {(isBedahBahasa
+          ? [
+              ["Artikel dibaca", `${sumberBerhasil.length}/${laporan.sumber.length}`],
+              ["Catatan berbasis kutipan", laporan.catatanBahasa.length.toString()],
+              ["Langkah verifikasi", langkahVerifikasi.length.toString()],
+            ]
+          : [
+              ["Sumber berhasil", `${sumberBerhasil.length}/${laporan.sumber.length}`],
+              ["Sumber gagal", sumberGagal.toString()],
+              ["Pola ditemukan", laporan.pola.length.toString()],
+              ["Sumber dibandingkan", laporan.sumber.length.toString()],
+            ]).map(([label, value]) => (
           <div key={label} className="bg-white px-4 py-3">
             <p className="font-mono text-[10px] uppercase tracking-widest text-hitam-500">{label}</p>
             <p className="mt-1 font-serif text-2xl font-bold text-hitam-900">{value}</p>
@@ -163,30 +213,81 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
       </section>
 
       <div role="tablist" aria-label="Tampilan hasil analisis" className="flex flex-wrap border-b border-hitam-300">
-        {VIEWS.map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={view === item} onClick={() => setView(item)} className={`min-h-11 border-b-2 px-3 text-sm font-semibold ${view === item ? "border-gmnimerah-600 text-gmnimerah-800" : "border-transparent text-hitam-600 hover:text-hitam-900"}`}>{item}{item === "Pola" && ` (${laporan.pola.length})`}{item === "Sumber" && ` (${laporan.sumber.length})`}</button>
+        {views.map((item) => (
+          <button key={item} type="button" role="tab" aria-selected={view === item} onClick={() => setView(item)} className={`min-h-11 border-b-2 px-3 text-sm font-semibold ${view === item ? "border-gmnimerah-600 text-gmnimerah-800" : "border-transparent text-hitam-600 hover:text-hitam-900"}`}>{item}{item === "Pola" && ` (${laporan.pola.length})`}{item === "Bedah bahasa" && ` (${laporan.catatanBahasa.length})`}{item === "Sumber" && ` (${laporan.sumber.length})`}</button>
         ))}
       </div>
 
       <section className="min-h-40">
         {view === "Ringkasan" && (
           <div className="max-w-3xl">
-            <h2 className="font-serif text-xl font-bold text-hitam-900">Ringkasan eksekutif</h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gmnimerah-700">Hasil pembacaan</p>
+            <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900">{isBedahBahasa ? "Apa yang tampak dalam teks?" : "Ringkasan perbandingan"}</h2>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-hitam-800">{laporan.ringkasanAi || "Ringkasan belum tersedia."}</p>
-            <p className="mt-5 border-l-4 border-gmnimerah-600 bg-kertas-100 px-4 py-3 text-sm leading-6 text-hitam-700">Temuan ini merupakan indikasi pola otomatis berdasarkan sumber yang tersedia, bukan vonis atau penegasan kebenaran berita. Verifikasi manual tetap diperlukan.</p>
+            <p className="mt-5 border-l-4 border-gmnimerah-600 bg-kertas-100 px-4 py-3 text-sm leading-6 text-hitam-700">
+              {isBedahBahasa
+                ? "Catatan bahasa menunjukkan cara teks dapat membingkai isu, bukan bukti niat penulis atau vonis bahwa artikel maupun media adalah propaganda. Baca kutipan dan pembacaan alternatif sebelum menarik kesimpulan."
+                : "Hasil ini menunjukkan perbedaan penekanan pada artikel yang dianalisis, bukan penegasan kebenaran berita atau vonis terhadap media. Verifikasi manual tetap diperlukan."}
+            </p>
+          </div>
+        )}
+
+        {view === "Bedah bahasa" && (
+          <div className="space-y-5">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gmnimerah-700">Anotasi berbasis teks</p>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900">Kutipan, konteks, pembacaan</h2>
+              <p className="mt-2 text-sm leading-6 text-hitam-600">Setiap catatan ditautkan ke frasa yang ditemukan pada artikel. Perhatikan juga kemungkinan pembacaan lain.</p>
+            </div>
+            {laporan.catatanBahasa.length === 0 ? (
+              <p className="border border-hitam-200 bg-white p-5 text-sm leading-6 text-hitam-600">Tidak ada catatan bahasa yang dapat ditampilkan untuk artikel ini. Itu bukan bukti bahwa artikelnya netral; bisa jadi teks tidak cukup mendukung temuan yang bisa dikutip.</p>
+            ) : laporan.catatanBahasa.map((note, index) => {
+              const source = idSumber.get(note.sumberId);
+              return (
+                <article key={note.id} className="grid gap-4 border border-hitam-200 bg-white p-4 shadow-sm sm:grid-cols-[3.5rem_minmax(0,1fr)] sm:p-5">
+                  <p className="font-mono text-xs tracking-wide text-gmnimerah-700">0{index + 1}</p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-lg font-bold text-hitam-900">{note.judul}</h3>
+                      <span className="border border-hitam-200 px-2 py-1 font-mono text-[9px] uppercase tracking-wide text-hitam-600">{LABEL_CATATAN[note.jenis] ?? note.jenis.replaceAll("_", " ")}</span>
+                    </div>
+                    <blockquote className="mt-4 border-l-2 border-gmnimerah-600 bg-kertas-100 px-4 py-3 font-serif text-lg leading-7 text-hitam-900">
+                      “{note.kutipan}”
+                    </blockquote>
+                    {source && <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-gmnimerah-700 underline underline-offset-2">{source.judul || source.url} ↗</a>}
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      <section>
+                        <h4 className="font-mono text-[10px] uppercase tracking-widest text-hitam-500">Pembacaan</h4>
+                        <p className="mt-1 text-sm leading-6 text-hitam-800">{note.analisis}</p>
+                      </section>
+                      <section className="border-l-2 border-hitam-200 pl-3">
+                        <h4 className="font-mono text-[10px] uppercase tracking-widest text-hitam-500">Kemungkinan pembacaan lain</h4>
+                        <p className="mt-1 text-sm leading-6 text-hitam-700">{note.pembacaanAlternatif}</p>
+                      </section>
+                    </div>
+                    <section className="mt-4 border-t border-hitam-200 pt-3">
+                      <h4 className="font-mono text-[10px] uppercase tracking-widest text-gmnimerah-700">Yang bisa diverifikasi</h4>
+                      <p className="mt-1 text-sm leading-6 text-hitam-800">{note.saranVerifikasi}</p>
+                    </section>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
         {view === "Pola" && (
           <div className="space-y-4">
-            <h2 className="font-serif text-xl font-bold text-hitam-900">Pola yang terindikasi</h2>
+            <div>
+              <h2 className="font-serif text-xl font-bold text-hitam-900">Pola yang terindikasi</h2>
+              <p className="mt-1 text-sm text-hitam-600">Baca setiap pola bersama ringkasan sumbernya. Urutan ini bukan peringkat keyakinan.</p>
+            </div>
             {laporan.pola.length === 0 ? <p className="text-sm text-hitam-600">Belum ada pola yang dapat disimpulkan.</p> : laporan.pola.map((pattern) => (
               <article key={pattern.id} className="border border-hitam-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="font-semibold text-hitam-900">{pattern.judul}</h3>
-                  <span className="font-mono text-[10px] uppercase tracking-wide text-hitam-500">{pattern.jenis.replaceAll("_", " ")} · indikasi {Math.round(pattern.confidence * 100)}%</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-hitam-500">{pattern.jenis.replaceAll("_", " ")}</span>
                 </div>
-                <div className="mt-3 h-1.5 bg-hitam-100" aria-label={`Tingkat indikasi ${Math.round(pattern.confidence * 100)} persen`}><div className="h-full bg-gmnimerah-600" style={{ width: `${Math.round(pattern.confidence * 100)}%` }} /></div>
                 <p className="mt-2 text-sm leading-6 text-hitam-700">{pattern.deskripsi}</p>
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                   {pattern.sumberIds.map((sourceId) => {
@@ -211,6 +312,26 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
               ))}
             </ol>
             {!sumberBerhasil.some((source) => source.tanggal) && <p className="mt-3 text-sm text-hitam-600">Tanggal terbit tidak tersedia dari sumber yang berhasil diambil.</p>}
+          </div>
+        )}
+
+        {view === "Langkah verifikasi" && (
+          <div className="max-w-3xl">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gmnimerah-700">Lanjutkan pembacaan</p>
+            <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900">Jangan berhenti di kesan pertama</h2>
+            <p className="mt-2 text-sm leading-6 text-hitam-600">Gunakan pertanyaan berikut untuk mengecek konteks dan kekuatan klaim dalam artikel.</p>
+            {langkahVerifikasi.length === 0 ? (
+              <p className="mt-4 text-sm text-hitam-600">Belum ada saran verifikasi untuk laporan ini.</p>
+            ) : (
+              <ol className="mt-5 space-y-3">
+                {langkahVerifikasi.map((item, index) => (
+                  <li key={`${index}-${item}`} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-b border-hitam-200 pb-3">
+                    <span className="font-mono text-sm text-gmnimerah-700">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="text-sm leading-6 text-hitam-800">{item}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         )}
 
