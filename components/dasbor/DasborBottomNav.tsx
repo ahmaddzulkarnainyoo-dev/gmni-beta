@@ -36,11 +36,11 @@ export function DasborBottomNav({
   username,
   bolehBersuara,
 }: {
-  username: string;
+  username?: string;
   bolehBersuara: boolean;
 }) {
   const pathname = usePathname();
-  const hrefProfil = `/profil/${username}`;
+  const hrefProfil = username ? `/profil/${username}` : "/dasbor/pengaturan";
 
   return (
     <nav
@@ -49,7 +49,7 @@ export function DasborBottomNav({
     >
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-2">
         {ITEM.filter((item) => bolehBersuara || !["Suara", "Buat", "Komunitas"].includes(item.label)).map((item) => {
-          const href = item.href === undefined ? hrefProfil : item.href;
+          const href = "href" in item ? item.href : hrefProfil;
           const aktif = item.label === "Profil"
             ? pathname === hrefProfil
             : item.label === "Buat"

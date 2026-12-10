@@ -332,70 +332,63 @@ export function PanelKasAdmin() {
   const maxPemasukan = Math.max(...(data?.grafik.map((item) => item.pemasukan) ?? [0]), 1);
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="border-b-2 border-hitam-900 pb-3">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-600">
-          Administrasi Organisasi
-        </p>
-        <h1 className="mt-1 font-serif text-2xl font-extrabold text-hitam-900 md:text-3xl">
-          Rekap Iuran Kas Kader
-        </h1>
-        <p className="mt-1 text-sm text-hitam-500">
-          Tinjau bukti transfer, catat pembayaran tunai, dan pantau status mingguan kader.
-        </p>
-        <div className="mt-3 border-l-4 border-gmnimerah-500 bg-kertas-100 px-3 py-2 text-xs leading-relaxed text-hitam-700">
-          <p className="font-bold text-hitam-900">Alur kerja bendahara:</p>
-          <ol className="mt-1 list-inside list-decimal space-y-0.5">
-            <li>Pilih minggu untuk melihat kader yang belum lunas.</li>
-            <li>Buka pengajuan yang menunggu, lalu lihat bukti transfernya.</li>
-            <li>Pilih Setujui jika bukti valid, atau Tolak dan isi alasan yang jelas.</li>
-            <li>Gunakan Catat Pembayaran Tunai hanya untuk pembayaran yang diterima langsung.</li>
-          </ol>
+    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+      <header className="relative overflow-hidden rounded-3xl border border-hitam-200 bg-white px-5 py-6 shadow-sm md:px-8 md:py-8">
+        <div className="absolute inset-y-0 left-0 w-1.5 bg-gmnimerah-600" />
+        <div className="flex flex-wrap items-end justify-between gap-5 pl-2">
+          <div>
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-gmnimerah-700">Administrasi Organisasi · Kas</p>
+            <h1 className="mt-2 font-serif text-3xl font-extrabold tracking-tight text-hitam-900 md:text-4xl">Rekap Iuran Kader</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-hitam-600">Tinjau pembayaran, catat penerimaan tunai, dan pantau kewajiban mingguan dalam satu tempat.</p>
+          </div>
+          <a href="#antrean-verifikasi" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gmnimerah-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-gmnimerah-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gmnimerah-600 focus-visible:ring-offset-2">
+            Tinjau antrean <span aria-hidden="true">↓</span>{data?.ringkasan.pengajuanMenunggu ? <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{data.ringkasan.pengajuanMenunggu}</span> : null}
+          </a>
         </div>
       </header>
       {eror && (
-        <p role="alert" className="mt-4 border-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm font-semibold text-gmnimerah-700">
+        <p role="alert" className="rounded-2xl border border-gmnimerah-300 bg-gmnimerah-50 px-4 py-3 text-sm font-medium text-gmnimerah-800">
           {eror}
         </p>
       )}
       {info && (
-        <p role="status" className="mt-4 border-2 border-hitam-900 bg-kertas-100 px-3 py-2 text-sm font-semibold text-hitam-800">
+        <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
           {info}
         </p>
       )}
 
-      {data && <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan statistik kas">
+      {data && <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan statistik kas">
         {[
           ["Total kas masuk", rupiah(data.ringkasan.totalKasMasuk)],
           ["Kader sudah bayar", `${data.ringkasan.kaderSudahBayar} / ${data.ringkasan.kaderAktif}`],
           ["Minggu lunas", String(data.ringkasan.mingguLunas)],
           ["Menunggu verifikasi", `${data.ringkasan.pengajuanMenunggu} · ${rupiah(data.ringkasan.totalMenunggu)}`],
-        ].map(([label, value]) => <article key={label} className="border-2 border-hitam-900 bg-white p-4"><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</p><p className="mt-1 font-serif text-xl font-extrabold text-hitam-900">{value}</p></article>)}
+        ].map(([label, value]) => <article key={label} className="rounded-2xl border border-hitam-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-hitam-500">{label}</p><p className="mt-2 font-serif text-xl font-extrabold text-hitam-900">{value}</p></article>)}
       </section>}
 
-      {data && <section className="mt-6 grid gap-4 lg:grid-cols-3" aria-label="Analitik arus kas">
-        <article className="border-2 border-hitam-900 bg-white p-4 lg:col-span-2">
+      {data && <section className="grid gap-4 lg:grid-cols-3" aria-label="Analitik arus kas">
+        <article className="rounded-2xl border border-hitam-200 bg-white p-5 shadow-sm lg:col-span-2">
           <div className="flex items-end justify-between gap-3"><div><h2 className="font-serif text-lg font-bold text-hitam-900">Tren pemasukan kas</h2><p className="text-xs text-hitam-500">Pembayaran yang sudah disetujui per bulan.</p></div><strong className="font-mono text-xs text-gmnimerah-700">{rupiah(data.ringkasan.totalKasMasuk)}</strong></div>
           <div className="mt-5 flex h-40 items-end gap-1 border-b border-hitam-200" aria-label="Grafik batang pemasukan kas">
             {data.grafik.map((item) => <div key={item.bulan} className="group flex h-full flex-1 flex-col justify-end"><div title={`${item.bulan}: ${rupiah(item.pemasukan)}`} className="min-h-1 bg-gmnimerah-500 transition-all group-hover:bg-gmnimerah-700" style={{ height: `${Math.max(2, (item.pemasukan / maxPemasukan) * 100)}%` }} /><span className="pt-1 text-center font-mono text-[9px] text-hitam-500">{item.bulan}</span></div>)}
           </div>
         </article>
-        <article className="border-2 border-hitam-900 bg-white p-4">
+        <article className="rounded-2xl border border-hitam-200 bg-white p-5 shadow-sm">
           <h2 className="font-serif text-lg font-bold text-hitam-900">Kepatuhan bulanan</h2>
           <p className="text-xs text-hitam-500">Persentase status lunas.</p>
           <div className="mt-4 space-y-2">{data.grafik.filter((item) => item.transaksi || item.kepatuhan).slice(-6).map((item) => <div key={item.bulan}><div className="flex justify-between text-xs"><span>Bulan {item.bulan}</span><strong>{item.kepatuhan}%</strong></div><div className="mt-1 h-2 bg-hitam-100"><div className="h-2 bg-emerald-600" style={{ width: `${item.kepatuhan}%` }} /></div></div>)}{!data.grafik.some((item) => item.transaksi || item.kepatuhan) && <p className="text-sm text-hitam-500">Belum ada data analitik.</p>}</div>
         </article>
       </section>}
 
-      {data && <section className="mt-6 border-2 border-gmnimerah-500 bg-white p-4" aria-label="Pemantauan minggu terpilih">
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-600">Aksi utama bendahara</p><h2 className="font-serif text-xl font-bold text-hitam-900">Pemantauan minggu terpilih</h2><p className="text-xs text-hitam-500">Mulai dari daftar yang belum membayar, lalu buka detail kader bila diperlukan.</p></div><label className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600">Minggu mulai (Senin)<input type="date" value={mingguMulai} onChange={(event) => setMingguMulai(event.target.value)} className="ml-2 border-2 border-hitam-900 bg-white px-2 py-1 text-sm" /></label></div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3"><div className="bg-gmnimerah-50 p-3"><p className="text-xs text-hitam-500">Belum bayar</p><p className="font-serif text-2xl font-extrabold text-gmnimerah-700">{mingguBelumBayar.length}</p></div><div className="bg-emerald-50 p-3"><p className="text-xs text-hitam-500">Lunas</p><p className="font-serif text-2xl font-extrabold text-emerald-700">{mingguTerpilihData.filter((item) => item.status === "LUNAS").length}</p></div><div className="bg-amber-50 p-3"><p className="text-xs text-hitam-500">Menunggu verifikasi</p><p className="font-serif text-2xl font-extrabold text-amber-700">{mingguTerpilihData.filter((item) => item.status === "MENUNGGU_VERIFIKASI").length}</p></div></div>
+      {data && <section className="rounded-3xl border border-hitam-200 bg-white p-5 shadow-sm md:p-6" aria-label="Pemantauan minggu terpilih">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-gmnimerah-700">Pemantauan</p><h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900">Status minggu terpilih</h2><p className="mt-1 text-sm text-hitam-600">Temukan kader yang perlu ditindaklanjuti dan buka riwayatnya.</p></div><label className="block text-sm font-semibold text-hitam-800">Minggu mulai (Senin)<input type="date" value={mingguMulai} onChange={(event) => setMingguMulai(event.target.value)} className="mt-1 block min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm font-normal outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100" /></label></div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-gmnimerah-50 p-4"><p className="text-xs font-semibold text-gmnimerah-800">Belum bayar</p><p className="font-serif text-2xl font-extrabold text-gmnimerah-800">{mingguBelumBayar.length}</p></div><div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-800">Lunas</p><p className="font-serif text-2xl font-extrabold text-emerald-800">{mingguTerpilihData.filter((item) => item.status === "LUNAS").length}</p></div><div className="rounded-2xl bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-900">Menunggu verifikasi</p><p className="font-serif text-2xl font-extrabold text-amber-900">{mingguTerpilihData.filter((item) => item.status === "MENUNGGU_VERIFIKASI").length}</p></div></div>
         <div className="mt-4 overflow-auto border border-hitam-200"><table className="min-w-full text-left text-sm"><thead className="bg-hitam-900 text-white"><tr><th className="px-3 py-2">Kader</th><th className="px-3 py-2">DPC / Komisariat</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Tanggal lunas</th><th className="px-3 py-2">Aksi</th></tr></thead><tbody>{mingguTerpilihData.filter((item) => !statusFilter || item.status === statusFilter).sort((a, b) => (a.status === "LUNAS" ? 1 : 0) - (b.status === "LUNAS" ? 1 : 0)).slice(0, 100).map((item) => <tr key={item.id} className="border-t border-hitam-200"><td className="px-3 py-2 font-semibold">{item.namaLengkap}</td><td className="px-3 py-2 text-xs text-hitam-500">{item.cabangDpc ?? "DPC —"} · {item.komisariat ?? "Komisariat —"}</td><td className="px-3 py-2"><span className={`inline-block px-2 py-1 text-xs font-bold ${GAYA_STATUS[item.status]}`}>{LABEL_STATUS[item.status]}</span></td><td className="px-3 py-2 text-xs">{item.tanggalLunas ? tanggalLabel(item.tanggalLunas.slice(0, 10)) : "—"}</td><td className="px-3 py-2"><button type="button" onClick={() => setKaderId(item.id)} className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 underline">Buka detail</button></td></tr>)}</tbody></table></div>
         {kaderDetail && <div className="mt-4 border-t-2 border-hitam-900 pt-4"><h3 className="font-serif text-lg font-bold">Riwayat transaksi: {kaderDetail.namaLengkap}</h3><div className="mt-2 grid gap-2 sm:grid-cols-2">{riwayatKader.length ? riwayatKader.map((item) => <article key={item.id} className="border border-hitam-200 p-3 text-sm"><div className="flex justify-between gap-2"><strong>{tanggalLabel(item.tanggalBayar)}</strong><span className="font-mono text-xs">{item.status}</span></div><p className="mt-1 text-xs text-hitam-500">{item.jumlahMinggu} minggu · {rupiah(item.totalNominal)} · {item.metode}</p><p className="mt-1 text-xs text-hitam-500">Minggu: {item.minggu.map(tanggalLabel).join(", ")}</p></article>) : <p className="text-sm text-hitam-500">Belum ada transaksi pada tahun ini.</p>}</div></div>}
       </section>}
 
-      <section className="mt-6 grid gap-4 lg:grid-cols-2">
-        <div className="border-2 border-hitam-900 bg-white p-4">
+      <section className="grid gap-4 lg:grid-cols-2" aria-label="Pengaturan dan pencatatan pembayaran">
+        <div className="rounded-2xl border border-hitam-200 bg-white p-5 shadow-sm">
           <h2 className="font-serif text-lg font-bold text-hitam-900">Atur Tarif Mingguan</h2>
           <form onSubmit={simpanTarif} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
             <label>
@@ -407,7 +400,7 @@ export function PanelKasAdmin() {
                 required
                 value={nominal}
                 onChange={(event) => setNominal(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <label>
@@ -417,13 +410,13 @@ export function PanelKasAdmin() {
                 required
                 value={tarifMulai}
                 onChange={(event) => setTarifMulai(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <button
               type="submit"
               disabled={aksiId === "tarif"}
-              className="self-end bg-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white hover:bg-hitam-700 disabled:opacity-50"
+              className="min-h-11 self-end rounded-xl bg-hitam-900 px-4 py-2 text-sm font-semibold text-white hover:bg-hitam-700 disabled:opacity-50"
             >
               Simpan Tarif
             </button>
@@ -442,7 +435,7 @@ export function PanelKasAdmin() {
           )}
         </div>
 
-        <div className="border-2 border-hitam-900 bg-white p-4">
+        <div className="rounded-2xl border border-hitam-200 bg-white p-5 shadow-sm">
           <h2 className="font-serif text-lg font-bold text-hitam-900">Catat Pembayaran Tunai</h2>
           <form onSubmit={catatTunai} className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="sm:col-span-2">
@@ -451,7 +444,7 @@ export function PanelKasAdmin() {
                 required
                 value={kaderId}
                 onChange={(event) => setKaderId(event.target.value)}
-                className="w-full border-2 border-hitam-900 bg-white px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               >
                 <option value="">Pilih kader</option>
                 {data?.matrix.map((kader) => (
@@ -468,7 +461,7 @@ export function PanelKasAdmin() {
                 required
                 value={manualMingguMulai}
                 onChange={(event) => setManualMingguMulai(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <label>
@@ -480,7 +473,7 @@ export function PanelKasAdmin() {
                 required
                 value={manualJumlah}
                 onChange={(event) => setManualJumlah(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <label>
@@ -490,7 +483,7 @@ export function PanelKasAdmin() {
                 required
                 value={manualTanggal}
                 onChange={(event) => setManualTanggal(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <label>
@@ -500,13 +493,13 @@ export function PanelKasAdmin() {
                 maxLength={500}
                 value={manualCatatan}
                 onChange={(event) => setManualCatatan(event.target.value)}
-                className="w-full border-2 border-hitam-900 px-3 py-2 text-sm"
+                className="min-h-11 w-full rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100"
               />
             </label>
             <button
               type="submit"
               disabled={aksiId === "tunai" || !kaderId}
-              className="bg-gmnimerah-500 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-600 disabled:opacity-50 sm:col-span-2"
+              className="min-h-11 rounded-xl bg-gmnimerah-600 px-4 py-2 text-sm font-bold text-white hover:bg-gmnimerah-700 disabled:opacity-50 sm:col-span-2"
             >
               Catat Tunai &amp; Tandai Lunas
             </button>
@@ -514,18 +507,19 @@ export function PanelKasAdmin() {
         </div>
       </section>
 
-      <section className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-hitam-900 pb-2">
+      <section id="antrean-verifikasi" className="scroll-mt-6 rounded-3xl border border-hitam-200 bg-white p-5 shadow-sm md:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hitam-200 pb-4">
           <div>
-            <h2 className="font-serif text-xl font-extrabold text-hitam-900">Antrean Verifikasi</h2>
-            <p className="text-xs text-hitam-500">Pengajuan transfer yang belum ditinjau.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-gmnimerah-700">Tindakan bendahara</p>
+            <h2 className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">Antrean verifikasi</h2>
+            <p className="mt-1 text-sm text-hitam-600">Pengajuan transfer tertua muncul lebih dahulu.</p>
           </div>
           {memuat && <span role="status" className="text-sm text-hitam-500">Memuat...</span>}
         </div>
         {data?.pembayaran.length ? (
           <ul className="mt-3 space-y-3">
             {data.pembayaran.map((item) => (
-              <li key={item.id} className="border-2 border-hitam-900 bg-white p-4">
+              <li key={item.id} className="rounded-2xl border border-hitam-200 bg-kertas-50/60 p-4 md:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-serif text-lg font-bold text-hitam-900">
@@ -552,7 +546,7 @@ export function PanelKasAdmin() {
                         href={`/api/kas/${item.id}/bukti`}
                         target="_blank"
                         rel="noreferrer"
-                        className="min-h-11 border-2 border-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-kertas-100"
+                        className="min-h-11 rounded-xl border border-hitam-300 px-4 py-2 text-sm font-semibold text-hitam-800 hover:bg-white"
                       >
                         Lihat Bukti
                       </a>
@@ -585,7 +579,7 @@ export function PanelKasAdmin() {
         )}
       </section>
 
-      <section className="mt-8">
+      <section className="rounded-3xl border border-hitam-200 bg-white p-5 shadow-sm md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-hitam-900 pb-2">
           <div>
             <h2 className="font-serif text-xl font-extrabold text-hitam-900">Matrix Status Tahunan</h2>
@@ -596,7 +590,7 @@ export function PanelKasAdmin() {
               <button
                 type="button"
                 onClick={() => setModePenuh((nilai) => !nilai)}
-                className="border-2 border-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-kertas-100"
+                className="min-h-11 rounded-xl border border-hitam-300 px-4 py-2 text-sm font-semibold text-hitam-800 hover:bg-kertas-100"
               >
                 {modePenuh ? "Mode anonim" : "Lihat rekap penuh"}
               </button>
@@ -609,38 +603,38 @@ export function PanelKasAdmin() {
                   const nilai = Number(event.target.value);
                   setTahun(nilai);
                 }}
-                className="border-2 border-hitam-900 bg-white px-2 py-1 text-sm"
+                className="min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm text-hitam-900"
               >
                 {[tahun - 1, tahun, tahun + 1].map((nilai) => (
                   <option key={nilai} value={nilai}>{nilai}</option>
                 ))}
               </select>
             </label>
-            <a
+              <a
               href={tautanEkspor}
-                        className="min-h-11 bg-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white hover:bg-hitam-700"
+                className="inline-flex min-h-11 items-center rounded-xl bg-hitam-900 px-4 py-2 text-sm font-semibold text-white hover:bg-hitam-700"
             >
               Ekspor CSV
             </a>
-            <a
+              <a
               href={tautanEksporExcel}
-                        className="min-h-11 bg-emerald-700 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white hover:bg-emerald-800"
+                className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
             >
               Ekspor Excel
             </a>
           </div>
         </div>
         <form onSubmit={terapkanFilter} className="mt-3 grid gap-2 sm:grid-cols-5">
-          <input value={cari} onChange={(event) => setCari(event.target.value)} placeholder="Nama / username / NIM" className="border border-hitam-300 bg-white px-3 py-2 text-sm" />
-          <input value={cabang} onChange={(event) => setCabang(event.target.value)} placeholder="Filter DPC" className="border border-hitam-300 bg-white px-3 py-2 text-sm" />
-          <input value={komisariat} onChange={(event) => setKomisariat(event.target.value)} placeholder="Filter komisariat" className="border border-hitam-300 bg-white px-3 py-2 text-sm" />
+          <input aria-label="Cari kader" value={cari} onChange={(event) => setCari(event.target.value)} placeholder="Nama / username / NIM" className="min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100" />
+          <input aria-label="Filter DPC" value={cabang} onChange={(event) => setCabang(event.target.value)} placeholder="Filter DPC" className="min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100" />
+          <input aria-label="Filter komisariat" value={komisariat} onChange={(event) => setKomisariat(event.target.value)} placeholder="Filter komisariat" className="min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm outline-none focus:border-gmnimerah-600 focus:ring-2 focus:ring-gmnimerah-100" />
           <select
             value={statusFilter}
             onChange={(event) => {
               const nilai = event.target.value;
               setStatusFilter(nilai === "" || statusKasValid(nilai) ? nilai : "");
             }}
-            className="border border-hitam-300 bg-white px-3 py-2 text-sm"
+            className="min-h-11 rounded-xl border border-hitam-300 bg-white px-3 text-sm"
             aria-label="Filter status kas"
           >
             <option value="">Semua status</option>
@@ -648,16 +642,16 @@ export function PanelKasAdmin() {
               <option key={status} value={status}>{label}</option>
             ))}
           </select>
-          <button type="submit" className="border-2 border-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-kertas-100">Terapkan Filter</button>
+          <button type="submit" className="min-h-11 rounded-xl bg-hitam-900 px-4 py-2 text-sm font-semibold text-white hover:bg-hitam-700">Terapkan filter</button>
         </form>
-        <div className="mt-3 overflow-auto border-2 border-hitam-900 bg-white">
+        <div className="mt-4 overflow-auto rounded-2xl border border-hitam-200 bg-white">
           {matrixDitampilkan.length ? (
             <table className="min-w-max border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-hitam-900 text-white">
-                  <th className="sticky left-0 z-10 min-w-56 border-r border-white/20 bg-hitam-900 px-3 py-2">Kader / DPC</th>
+                <tr className="bg-kertas-100 text-left text-hitam-700">
+                  <th className="sticky left-0 z-10 min-w-56 border-r border-hitam-200 bg-kertas-100 px-3 py-3 font-semibold">Kader / DPC</th>
                   {data?.minggu.map((minggu) => (
-                    <th key={minggu} className="min-w-28 border-r border-white/20 px-2 py-2 text-center">
+                    <th key={minggu} className="min-w-28 border-r border-hitam-200 px-2 py-3 text-center font-semibold">
                       {tanggalLabel(minggu)}
                     </th>
                   ))}
@@ -666,15 +660,15 @@ export function PanelKasAdmin() {
               <tbody>
                 {matrixDitampilkan.map((kader) => (
                   <tr key={kader.id} className="border-t border-hitam-200">
-                    <th className="sticky left-0 z-10 border-r border-hitam-200 bg-white px-3 py-2 align-top">
+                    <th className="sticky left-0 z-10 border-r border-hitam-200 bg-white px-3 py-3 align-top">
                       <span className="block font-semibold text-hitam-900">{kader.namaLengkap}</span>
                       <span className="block font-mono text-[10px] font-normal text-hitam-500">
                         @{kader.username} · {kader.cabangDpc ?? "DPC —"}
                       </span>
                     </th>
                     {kader.minggu.map((item) => (
-                      <td key={item.mingguMulai} className="border-r border-hitam-100 px-1.5 py-1.5 text-center">
-                        <span title={`${LABEL_STATUS[item.status]} · ${item.nominal === null ? "tarif belum diatur" : rupiah(item.nominal)}`} className={`inline-block whitespace-nowrap rounded-sm px-1.5 py-1 font-mono text-[9px] font-bold uppercase ${GAYA_STATUS[item.status]}`}>
+                      <td key={item.mingguMulai} className="border-r border-hitam-100 px-1.5 py-2 text-center">
+                        <span title={`${LABEL_STATUS[item.status]} · ${item.nominal === null ? "tarif belum diatur" : rupiah(item.nominal)}`} className={`inline-block whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9px] font-bold uppercase ${GAYA_STATUS[item.status]}`}>
                           {LABEL_STATUS[item.status]}
                         </span>
                       </td>
