@@ -142,6 +142,8 @@ Success state harus menunjukkan tindakan berikutnya, bukan hanya pesan “akun b
 
 Checklist dashboard tetap non-blocking: melengkapi bio, mengikuti minimal tiga kader, dan membuat suara pertama. Fokus isu dapat dipilih terpisah dari Pengaturan dengan maksimal lima tag editorial; pilihan dipakai untuk rekomendasi kader, privat secara default, dan hanya tampil di profil jika kader mengizinkan. Fokus isu bukan syarat menyelesaikan checklist.
 
+Dasbor seluler menyediakan navigasi bawah persisten untuk Beranda, Suara Kader, Buat Suara, Komunitas, dan Profil kader. Tombol Buat membuka form Suara Kader secara langsung; menu sekunder seperti Pesan, Notifikasi, Kas, Tulisan, Pencapaian, Radar, dan Pengaturan tetap tersedia melalui drawer. Navigasi hanya menampilkan tujuan sosial bagi akun yang memiliki izin `artikel.buat`, menghormati safe area perangkat, dan konten diberi ruang bawah agar tidak tertutup bar.
+
 ### 6.2 Profil kader
 
 Profil adalah identitas digital kader, bukan CV kosong. Minimal menampilkan:
@@ -266,7 +268,11 @@ Badge harus memberi pengakuan terhadap kontribusi, bukan memancing spam. Contoh 
 - Kontributor event.
 - Kader dengan kontribusi lintas wilayah.
 
-Leaderboard harus transparan: jelaskan aktivitas yang dihitung, periode, pengecualian anonim, dan cara menangani konten yang dihapus.
+Leaderboard harus transparan: jelaskan aktivitas yang dihitung, periode, pengecualian anonim, dan cara menangani konten yang dihapus. Perbandingan sosial boleh dipakai sebagai motivasi yang sehat: tunjukkan posisi kader sendiri, jarak poin menuju kelompok berikutnya/lima besar, serta tindakan konkret untuk mengejar. Jangan memakai bahasa yang mempermalukan, menyebut kader pasif sebagai pecundang, membuat hitung mundur palsu, atau menyiratkan aktivitas yang tidak benar-benar terjadi. Beri ruang untuk kader yang tidak ingin dibandingkan melalui kontrol privasi leaderboard yang sudah tersedia.
+
+Ringkasan dashboard menampilkan lima kader teratas dan, bila kader berada di luar lima besar, posisi pribadi serta selisih poin menuju ambang lima besar. Posisi/selisih hanya ditampilkan ketika akun memenuhi syarat leaderboard dan datanya tersedia; data kosong harus menjadi ajakan kontribusi yang jujur, bukan angka perkiraan. Tombol tindakan mengarah ke pembuatan Suara Kader. Baris pengguna sendiri ditandai secara halus ketika masuk lima besar.
+
+Ringkasan utama dashboard memakai hierarki “pekan kader”: sapaan, periode yang jelas, poin/aktivitas minggu berjalan, perubahan poin dibanding pekan sebelumnya, lalu aksi utama Suara Kader dan Komunitas (hanya untuk akun berizin). Perbandingan periode harus netral saat poin turun dan tidak ditampilkan jika data pembanding gagal dimuat. Kartu peringkat, streak, dan badge menjadi tingkat informasi kedua. Papan kontribusi tampil sebelum Radar Narasi. Tujuan mingguan personal yang dapat dipilih pengguna masih menjadi kandidat fase berikutnya dan tidak boleh dibuat sebagai target wajib tanpa validasi pengguna.
 
 ### 8.2 Moderasi
 
@@ -294,6 +300,7 @@ Pantau metrik berikut secara mingguan:
 
 - profile completion rate;
 - waktu dari registrasi ke interaksi pertama;
+- penggunaan navigasi utama seluler dan rasio pembukaan form Buat Suara;
 - persentase pengguna yang membuat posting pertama;
 - posting aktif per minggu;
 - komentar per posting;
@@ -344,3 +351,9 @@ Sebelum menyerahkan pekerjaan:
 - Profil tersembunyi dan artikel anonim harus tetap aman dari leaderboard, pencarian, link, dan metadata publik.
 - Setiap fitur sosial wajib memiliki moderasi dasar.
 - Prioritas ditentukan dari dampak terhadap kontribusi dan retensi, bukan dari banyaknya fitur.
+
+### Catatan pembaruan blueprint
+
+- 2026-12-10: navigasi bawah seluler dasbor ditambahkan sebagai pintasan untuk Beranda, Suara Kader, Buat Suara, Komunitas, dan Profil. Drawer tetap menjadi akses untuk menu sekunder.
+- 2026-12-10: ringkasan dashboard diperjelas dengan status leaderboard personal, jarak menuju lima besar, highlight diri di papan, dan CTA kontribusi saat papan kosong. Perbandingan sosial wajib akurat, transparan, dan memotivasi tanpa mempermalukan kader.
+- 2026-12-10: dashboard ringkasan ditata ulang dengan sapaan/periode, poin dan aktivitas pekan ini, perbandingan poin pekan-ke-pekan yang netral, CTA Suara Kader/Komunitas sesuai izin, tiga kartu pencapaian sekunder, serta papan kontribusi sebelum Radar Narasi.

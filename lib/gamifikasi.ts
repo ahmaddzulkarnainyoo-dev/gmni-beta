@@ -394,6 +394,8 @@ async function kumpulkanPeringkatMingguan(
 /** Ringkasan poin & peringkat seorang kader untuk widget dasbor. */
 export async function ambilRingkasanKader(userId: string): Promise<{
   poinMingguIni: number;
+  /** Poin pekan sebelumnya untuk feedback progres; null bila kueri gagal. */
+  poinMingguLalu: number | null;
   peringkat: number | null;
   streak: number;
   jumlahBadge: number;
@@ -406,12 +408,13 @@ export async function ambilRingkasanKader(userId: string): Promise<{
 }> {
   const awal = awalMingguBerjalan();
   const akhir = akhirMingguBerjalan();
+  const awalMingguLalu = new Date(awal.getTime() - 7 * 86_400_000);
   const catatan: CatatanKueri = { gagal: 0, total: 0, skemaHilang: false };
 
   // Granular: tiap query dijaga sendiri-sendiri — satu bagian gagal (mis.
   // tabel gamifikasi belum di-push) TIDAK merusak bagian lain maupun
   // memunculkan banner palsu "Sebagian data ringkasan belum dapat dimuat".
-  const [agregat, perJenis, streak, jumlahBadge, pemilik] = await Promise.all([
+  const [agregat, agregatMingguLalu, perJenis, streak, jumlahBadge, pemilik] = await Promise.all([
     amanBagian(
       "agregat-poin",
       () =>
@@ -420,6 +423,16 @@ export async function ambilRingkasanKader(userId: string): Promise<{
           _sum: { poin: true },
         }),
       { _sum: { poin: null } },
+      catatan,
+    ),
+    amanBagian(
+      "agregat-pekan-sebelumnya",
+      () =>
+        prisma.kegiatanKader.aggregate({
+          where: { userId, tanggal: { gte: awalMingguLalu, lt: awal } },
+          _sum: { poin: true },
+        }),
+      null,
       catatan,
     ),
     amanBagian(
@@ -455,7 +468,12 @@ export async function ambilRingkasanKader(userId: string): Promise<{
       () =>
         prisma.user.findUnique({
           where: { id: userId },
-          select: { statusAkun: true, profilTersembunyi: true, role: { select: { nama: true } } },
+          select: {
+            statusAkun: true,
+            profilTersembunyi: true,
+            sembunyikanDariPapan: true,
+            role: { select: { nama: true } },
+          },
         }),
       null,
       catatan,
@@ -470,6 +488,7 @@ export async function ambilRingkasanKader(userId: string): Promise<{
     pemilik !== null &&
     pemilik.statusAkun === "AKTIF" &&
     !pemilik.profilTersembunyi &&
+    !pemilik.sembunyikanDariPapan &&
     !PERAN_ADMIN.includes(pemilik.role.nama);
   let peringkat: number | null = null;
   if (poinMingguIni > 0 && ikutPapan) {
@@ -504,6 +523,7 @@ export async function ambilRingkasanKader(userId: string): Promise<{
   const gagalTotal = catatan.total > 0 && catatan.gagal === catatan.total;
   return {
     poinMingguIni,
+    poinMingguLalu: agregatMingguLalu?._sum.poin ?? (agregatMingguLalu ? 0 : null),
     peringkat,
     streak: streak?.jumlahHariBeruntun ?? 0,
     jumlahBadge,

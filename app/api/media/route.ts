@@ -4,7 +4,7 @@ import { unggahKeSupabase, validasiGambar } from "@/lib/storage";
 
 const ROLES_ADMIN = ["Super Admin", "Editor"];
 const TIPE_DITERIMA = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
-const JENIS_DITERIMA = new Set(["artikel", "profil", "kas"]);
+const JENIS_DITERIMA = new Set(["artikel", "profil", "kas", "suara"]);
 const MAKS_BYTE_ARTIKEL = 5 * 1024 * 1024;
 /** Foto profil lebih kecil (avatar): maks 2 MB. */
 const MAKS_BYTE_PROFIL = 2 * 1024 * 1024;
@@ -14,7 +14,8 @@ const MAKS_BYTE_PROFIL = 2 * 1024 * 1024;
  * - Admin/Editor: gambar unggulan & isi artikel (default, maks 5 MB, prefix artikel/).
  * - Kader ber-permission "profil.edit_sendiri": foto profil (jenis=profil,
  *   maks 2 MB, prefix profil/) DAN gambar isi artikel (jenis=artikel, maks 2 MB).
- * Disusun tanpa dependensi eksternal (REST API storage). Jika bucket/policy
+ * Kader ber-permission "artikel.buat": lampiran suara kader (jenis=suara,
+ * maks 2 MB, prefix suara/). Disusun tanpa dependensi eksternal (REST API storage). Jika bucket/policy
  * belum siap, gunakan fallback URL manual.
  */
 export async function POST(request: Request) {
@@ -39,9 +40,11 @@ export async function POST(request: Request) {
   const isAdmin = !!user.roleNama && ROLES_ADMIN.includes(user.roleNama);
   const bolehKader = user.permissions.includes("profil.edit_sendiri");
   const bolehKas = jenis === "kas" && user.permissions.includes("kas.kelola");
+  const bolehSuara = jenis === "suara" && user.permissions.includes("artikel.buat");
   const bolehUnggah =
     isAdmin ||
     bolehKas ||
+    bolehSuara ||
     (jenis === "profil" && bolehKader) ||
     // Q3: kader dapat mengunggah gambar untuk isi artikelnya (maks 2 MB).
     (jenis === "artikel" && bolehKader);
@@ -92,7 +95,7 @@ export async function POST(request: Request) {
           : file.type === "image/webp"
             ? "webp"
             : "gif";
-    const folder = jenis === "profil" ? "profil" : jenis === "kas" ? "kas" : "artikel";
+    const folder = jenis === "profil" ? "profil" : jenis === "kas" ? "kas" : jenis === "suara" ? "suara" : "artikel";
     const bucket =
       jenis === "profil"
         ? process.env.SUPABASE_AVATAR_BUCKET?.trim() || "avatars"

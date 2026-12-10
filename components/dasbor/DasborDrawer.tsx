@@ -24,8 +24,10 @@ export function DasborDrawer({
   const [buka, setBuka] = useState(false);
   const pathname = usePathname();
 
-  const halamanAktif =
-    menu.find((m) => jalurAktif(pathname, m.href))?.label ?? "Ringkasan";
+  const aktif = (href: string) => href === "/dasbor"
+    ? pathname === "/dasbor"
+    : jalurAktif(pathname, href);
+  const halamanAktif = menu.find((m) => aktif(m.href))?.label ?? "Dasbor";
 
   useEffect(() => {
     if (!buka) return;
@@ -108,11 +110,11 @@ export function DasborDrawer({
                 href={m.href}
                 onClick={() => setBuka(false)}
                 aria-current={
-                  jalurAktif(pathname, m.href) ? "page" : undefined
+                  aktif(m.href) ? "page" : undefined
                 }
                 className={cn(
                   "flex min-h-11 items-center gap-2 border-l-2 px-3 py-2.5 font-sans text-sm transition-colors",
-                  jalurAktif(pathname, m.href)
+                  aktif(m.href)
                     ? "border-gmnimerah-500 bg-gmnimerah-50 font-bold text-gmnimerah-700"
                     : "border-transparent font-medium text-hitam-700 hover:border-gmnimerah-500 hover:bg-kertas-100",
                 )}

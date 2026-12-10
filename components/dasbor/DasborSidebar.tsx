@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { KickerLabel } from "@/components/ui/KickerLabel";
+import { TombolKeluar } from "@/components/ui/TombolKeluar";
+import { jalurAktif } from "@/lib/nav";
+import { cn } from "@/lib/utils";
+
+type ItemMenu = { label: string; href: string; lencana?: number };
+
+export function DasborSidebar({
+  menu,
+  namaKader,
+}: {
+  menu: ItemMenu[];
+  namaKader: string;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <aside className="hidden w-52 shrink-0 md:block">
+      <nav aria-label="Menu dasbor" className="sticky top-4 flex flex-col gap-1">
+        <KickerLabel className="mb-2">Dasbor</KickerLabel>
+        {menu.map((item) => {
+          const aktif = item.href === "/dasbor"
+            ? pathname === "/dasbor"
+            : jalurAktif(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={aktif ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-2 border-l-2 px-3 py-2 font-sans text-sm transition-colors",
+                aktif
+                  ? "border-gmnimerah-500 bg-white font-bold text-hitam-900"
+                  : "border-transparent font-medium text-hitam-700 hover:border-gmnimerah-500 hover:bg-white hover:text-hitam-900",
+              )}
+            >
+              <span>{item.label}</span>
+              {item.lencana !== undefined && item.lencana > 0 ? (
+                <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-gmnimerah-500 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-white">
+                  {item.lencana > 99 ? "99+" : item.lencana}
+                </span>
+              ) : item.lencana === 0 ? (
+                <span aria-hidden className="ml-auto inline-block h-1.5 w-1.5 rounded-full bg-gmnimerah-500/40" />
+              ) : null}
+            </Link>
+          );
+        })}
+        <span className="mt-4 border-t border-hitam-200 pt-3 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
+          Masuk sebagai {namaKader}
+        </span>
+        <TombolKeluar variant="link-hari" className="mt-2" />
+      </nav>
+    </aside>
+  );
+}

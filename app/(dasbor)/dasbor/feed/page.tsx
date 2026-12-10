@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function FeedKaderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; batch?: string | string[]; jenis?: string | string[] }>;
 }) {
   const user = await requirePermission("artikel.buat");
   const params = await searchParams;
@@ -38,13 +38,21 @@ export default async function FeedKaderPage({
   const tab = (Array.isArray(params.tab) ? params.tab[0] : params.tab) === "mengikuti"
     ? "mengikuti"
     : "terbaru";
+  const batchRaw = Number(Array.isArray(params.batch) ? params.batch[0] : params.batch ?? 1);
+  const batch = Number.isInteger(batchRaw) ? Math.min(Math.max(batchRaw, 1), 6) : 1;
+  const jenisRaw = Array.isArray(params.jenis) ? params.jenis[0] : params.jenis;
+  const jenisAwal = ["suara", "artikel", "diskusi", "agenda"].includes(jenisRaw ?? "") ? jenisRaw as "suara" | "artikel" | "diskusi" | "agenda" : "semua";
+  const batasSuara = batch * 30;
+  const batasArtikel = batch * 12;
+  const batasDiskusi = batch * 8;
+  const batasAgenda = batch * 8;
   const following = tab === "mengikuti"
     ? await denganFallback("kader yang diikuti", () => prisma.follower.findMany({
         where: { pengikutId: user.id },
         select: { diikutiId: true },
       }), [] as { diikutiId: string }[])
     : [];
-  const penulisDiikuti = [user.id, ...following.map((item) => item.diikutiId)];
+  const penulisDiikuti = following.map((item) => item.diikutiId);
   const sekarang = new Date();
   const batasAcara = new Date(sekarang.getTime() + 30 * 24 * 60 * 60 * 1000);
   const hasilSuara = await prisma.postinganKader.findMany({
@@ -60,7 +68,7 @@ export default async function FeedKaderPage({
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 30,
+      take: batasSuara + 1,
       select: {
         id: true,
         isi: true,
@@ -81,12 +89,21 @@ export default async function FeedKaderPage({
       return { posts: [], gagal: true };
     });
   const gagalMemuatSuara = hasilSuara.gagal;
-  const posts = hasilSuara.posts;
-  const [artikel, prompt, acara] = await Promise.all([
+  const posts = hasilSuara.posts.slice(0, batasSuara);
+  const suaraAdaLagi = hasilSuara.posts.length > batasSuara;
+  const [artikelSemua, promptSemua, acaraSemua] = await Promise.all([
     denganFallback("artikel terbaru", () => prisma.artikel.findMany({
-      where: { status: "TERBIT", tanggalTerbit: { not: null } },
+      where: {
+        status: "TERBIT",
+        tanggalTerbit: { not: null },
+        ...(tab === "mengikuti" ? {
+          penulisId: { in: penulisDiikuti },
+          visibilitasPenulis: "ASLI",
+          penulis: { statusAkun: "AKTIF", profilTersembunyi: false },
+        } : {}),
+      },
       orderBy: { tanggalTerbit: "desc" },
-      take: 12,
+      take: batasArtikel + 1,
       select: {
         id: true,
         judul: true,
@@ -110,7 +127,7 @@ export default async function FeedKaderPage({
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 8,
+      take: batasDiskusi + 1,
       select: {
         id: true,
         ruangId: true,
@@ -132,7 +149,7 @@ export default async function FeedKaderPage({
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 8,
+      take: batasAgenda + 1,
       select: {
         id: true,
         ruangId: true,
@@ -146,6 +163,12 @@ export default async function FeedKaderPage({
       },
     }), []),
   ]);
+  const artikelAdaLagi = artikelSemua.length > batasArtikel;
+  const promptAdaLagi = promptSemua.length > batasDiskusi;
+  const acaraAdaLagi = acaraSemua.length > batasAgenda;
+  const artikel = artikelSemua.slice(0, batasArtikel);
+  const prompt = promptSemua.slice(0, batasDiskusi);
+  const acara = acaraSemua.slice(0, batasAgenda);
   const reactions = await denganFallback("apresiasi suara kader", () => prisma.reaksiPostingan.findMany({
     where: {
       userId: user.id,
@@ -195,20 +218,23 @@ export default async function FeedKaderPage({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-6 border-b-2 border-hitam-900 pb-3">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-600">
+      <div className="feed-page-heading relative mb-6 overflow-hidden rounded-2xl border border-hitam-100 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-gmnimerah-500" />
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-gmnimerah-700 sm:text-[11px]">
           Ruang gagasan dan kegiatan
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-extrabold text-hitam-900">
+        <h1 className="mt-2 font-serif text-4xl font-extrabold leading-none tracking-tight text-hitam-900 sm:text-5xl">
           Feed Kader
         </h1>
-        <p className="mt-2 text-sm text-hitam-500">
-          Temukan suara kader, artikel terbaru, prompt komunitas, dan agenda dari ruang yang kamu ikuti.
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-hitam-600 sm:text-base sm:leading-7">
+          {tab === "mengikuti"
+            ? "Suara dan artikel dari kader yang kamu ikuti, serta diskusi dan agenda dari ruang komunitasmu."
+            : "Temukan suara kader, artikel terbaru, diskusi, dan agenda dari ruang yang kamu ikuti."}
         </p>
       </div>
       <nav
         aria-label="Urutan feed kader"
-        className="mb-5 flex border-b-2 border-hitam-900"
+        className="feed-order-tabs mb-6 flex gap-1 border-b border-hitam-200"
       >
         {[
           { key: "terbaru", label: "Terbaru" },
@@ -218,7 +244,7 @@ export default async function FeedKaderPage({
             key={item.key}
             href={`/dasbor/feed${item.key === "terbaru" ? "" : "?tab=mengikuti"}`}
             aria-current={tab === item.key ? "page" : undefined}
-            className={`border-b-4 px-4 py-3 font-mono text-[11px] font-bold uppercase tracking-widest ${
+            className={`rounded-t-lg border-b-2 px-4 py-3 font-mono text-[10px] font-bold uppercase tracking-[0.16em] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 sm:px-5 sm:text-[11px] ${
               tab === item.key
                 ? "border-gmnimerah-500 text-hitam-900"
                 : "border-transparent text-hitam-500 hover:text-hitam-900"
@@ -228,7 +254,7 @@ export default async function FeedKaderPage({
           </Link>
         ))}
       </nav>
-      <SuaraKader key={gagalMemuatSuara ? "feed-gagal" : data.map((post) => post.id).join("|")} awal={data} aktivitas={aktivitas} mengikuti={tab === "mengikuti"} gagalMemuat={gagalMemuatSuara} />
+      <SuaraKader awal={data} aktivitas={aktivitas} mengikuti={tab === "mengikuti"} gagalMemuat={gagalMemuatSuara} batch={batch} tab={tab} jenisAwal={jenisAwal} adaLagi={batch < 6 && (suaraAdaLagi || artikelAdaLagi || promptAdaLagi || acaraAdaLagi)} />
     </div>
   );
 }
