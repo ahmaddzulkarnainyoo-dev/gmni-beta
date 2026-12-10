@@ -160,6 +160,17 @@ export function PanelKasKader() {
   })();
   const mingguAktif = data?.minggu.find((item) => item.mingguMulai === tanggalDateOnly(awalMingguKas(new Date())));
   const mingguKalender = data?.minggu ?? [];
+  const mingguHinggaKini = data?.minggu.filter(
+    (item) => item.mingguMulai <= tanggalDateOnly(awalMingguKas(new Date())),
+  ) ?? [];
+  const ringkasanKas = {
+    lunas: mingguHinggaKini.filter((item) => item.status === "LUNAS").length,
+    menunggu: mingguHinggaKini.filter((item) => item.status === "MENUNGGU_VERIFIKASI").length,
+    menunggak: mingguHinggaKini.filter((item) => item.status === "MENUNGGAK").length,
+    nominalMenunggak: mingguHinggaKini
+      .filter((item) => item.status === "MENUNGGAK")
+      .reduce((total, item) => total + (item.nominal ?? 0), 0),
+  };
 
   async function ajukan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -254,7 +265,7 @@ export function PanelKasKader() {
         <p className="mt-1 text-sm text-hitam-500">
           Nominal dihitung dari tarif yang berlaku untuk setiap minggu yang dipilih.
         </p>
-        <form onSubmit={ajukan} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form id="form-pengajuan-kas" onSubmit={ajukan} className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
               Minggu pertama (Senin)
@@ -364,11 +375,22 @@ export function PanelKasKader() {
               </div>
               {mingguAktif && <span className={`mt-4 inline-block border px-3 py-2 font-mono text-xs font-bold uppercase tracking-wide ${GAYA_STATUS[mingguAktif.status]}`}>{LABEL_STATUS[mingguAktif.status]}</span>}
             </article>
-            <div className="border-2 border-gmnimerah-500 bg-kertas-100 p-5">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">Ringkasan cepat</p>
-              <p className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">{data?.minggu.filter((item) => item.status === "LUNAS").length ?? 0}</p>
-              <p className="text-sm text-hitam-600">minggu lunas tahun ini</p>
-              <p className="mt-3 text-xs text-hitam-500">Kalender menyimpan detail minggu, nominal, dan status pembayaran.</p>
+            <div className="grid grid-cols-3 gap-2 md:w-80 md:grid-cols-1">
+              <article className="border-2 border-emerald-700 bg-emerald-50 p-3">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-800">Lunas</p>
+                <p className="mt-1 font-serif text-2xl font-extrabold text-emerald-900">{ringkasanKas.lunas}</p>
+                <p className="text-xs text-emerald-800">minggu sampai sekarang</p>
+              </article>
+              <article className="border-2 border-amber-700 bg-amber-50 p-3">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-900">Menunggu verifikasi</p>
+                <p className="mt-1 font-serif text-2xl font-extrabold text-amber-950">{ringkasanKas.menunggu}</p>
+                <p className="text-xs text-amber-900">minggu diajukan</p>
+              </article>
+              <article className="border-2 border-gmnimerah-500 bg-gmnimerah-50 p-3">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-800">Menunggak</p>
+                <p className="mt-1 font-serif text-2xl font-extrabold text-gmnimerah-900">{ringkasanKas.menunggak}</p>
+                <p className="text-xs text-gmnimerah-800">{rupiah(ringkasanKas.nominalMenunggak)} total</p>
+              </article>
             </div>
           </div>
         ) : (
@@ -411,9 +433,22 @@ export function PanelKasKader() {
                     </p>
                     {item.catatan && <p className="mt-1 text-sm text-hitam-600">{item.catatan}</p>}
                     {item.alasanPenolakan && (
-                      <p className="mt-2 border-l-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm text-gmnimerah-800">
-                        Alasan penolakan: {item.alasanPenolakan}
-                      </p>
+                      <div className="mt-2 border-l-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-sm text-gmnimerah-800">
+                        <p>Alasan penolakan: {item.alasanPenolakan}</p>
+                        {item.status === "DITOLAK" && item.minggu[0] && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMingguMulai(item.minggu[0]);
+                              setJumlahMinggu("1");
+                              document.getElementById("form-pengajuan-kas")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }}
+                            className="mt-2 font-mono text-[10px] font-bold uppercase tracking-widest underline"
+                          >
+                            Ajukan ulang minggu pertama
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                   <span className="border border-hitam-900 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest">

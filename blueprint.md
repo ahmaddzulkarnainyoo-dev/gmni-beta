@@ -405,13 +405,16 @@ Kombinasi tiga kanal, dikirim bersamaan untuk event penting (status artikel, ada
 - **Sifat iuran:** mingguan, tanpa batas jumlah minggu yang dapat dibayar sekaligus. Kader dapat membayar minggu berjalan atau mengalokasikan pembayaran ke beberapa minggu mendatang.
 - **Nominal:** nominal per minggu dikelola melalui konfigurasi kas oleh petugas berpermission `kas.kelola`; nominal yang berlaku disalin ke catatan minggu/pengajuan sebagai snapshot. Total pengajuan dihitung dari jumlah minggu × nominal yang berlaku.
 - **Dashboard kader `/dasbor/kas`:** tampilkan status per minggu dan riwayat pengajuan. Form mencakup jumlah minggu, tanggal pembayaran, nominal/total yang dihitung, unggah bukti transfer/foto, dan catatan opsional. Kader hanya dapat melihat pengajuan, bukti, dan alokasi miliknya.
+- **Ringkasan kader yang berorientasi tindakan:** tampilkan minggu lunas, menunggu verifikasi, dan menunggak sampai minggu berjalan (jangan memasukkan minggu mendatang ke metrik); tampilkan jumlah minggu dan total nominal tunggakan. Pengajuan yang ditolak memperlihatkan alasan dan CTA untuk mengisi ulang minggu yang ditolak tanpa mengubah riwayat lama.
 - **Dashboard admin/bendahara `/admin/kas`:** tampilkan rekap per kader dalam matrix minggu kalender untuk tahun yang dipilih. Sediakan filter periode, kader, cabang/DPC, komisariat, dan status; tampilkan status yang dapat dibedakan secara visual maupun teks: lunas, menunggu verifikasi, belum bayar, menunggak untuk minggu yang telah lewat, serta minggu mendatang.
 - **Verifikasi:** petugas dengan `kas.kelola` dapat meninjau bukti dan menyetujui atau menolak pengajuan. Penolakan wajib menyimpan alasan; minggu yang ditolak kembali tersedia untuk pengajuan, sementara riwayat dan bukti lama tetap tercatat. Persetujuan mengubah seluruh alokasi minggu terkait menjadi lunas secara atomik.
+- **Antrean bendahara:** urutkan pengajuan menunggu dari yang terlama dan tampilkan umur antrean dalam hari, nominal, tanggal pembayaran, minggu alokasi, bukti, serta catatan agar bendahara dapat menentukan prioritas dan menghindari pengajuan lama terabaikan.
 - **Pembayaran tunai:** Bendahara dapat mencatat pembayaran langsung dengan kader, minggu yang dibayar, nominal, tanggal, dan catatan; catatan harus menyimpan petugas pencatat dan tidak memerlukan unggah bukti transfer.
 - **Ekspor:** ekspor rekap CSV untuk periode terpilih dengan status per minggu dan jumlah total. Lindungi sel spreadsheet dari formula injection dan batasi akses ekspor ke `kas.kelola`.
 - **Keamanan & audit:** semua operasi memvalidasi sesi dan permission pada server. Bukti pembayaran disimpan di object storage privat; unduhan hanya melalui akses terotorisasi/signed URL yang terbatas. Pengajuan, perubahan status, alasan penolakan, input tunai, perubahan nominal, dan ekspor dicatat sesuai kebijakan audit.
 - **Konfigurasi storage:** bucket `bukti-kas` (atau nama yang ditetapkan melalui `SUPABASE_KAS_BUCKET`) harus dibuat privat di Supabase Storage. Server memakai `SUPABASE_SERVICE_ROLE_KEY`; kunci ini tidak boleh diekspos ke client atau diberi prefix `NEXT_PUBLIC_`. Tautan bukti bersifat sementara dan hanya dibuat setelah pemeriksaan hak akses.
 - **Status matrix:** `MENUNGGU_VERIFIKASI` dan `LUNAS` berasal dari status alokasi/pengajuan. `BELUM_BAYAR` dan `MENUNGGAK` ditentukan dari minggu dan tenggat yang ditetapkan; minggu mendatang tidak ditandai menunggak.
+- **Operasional sebelum dibuka:** rekening/QRIS resmi dan tarif aktif perlu disiapkan petugas `kas.kelola`. Jika konfigurasi belum ada, dashboard harus menjelaskan penghambatnya dan tidak mengizinkan kader mengirim pengajuan yang tidak dapat dihitung atau dibayar dengan aman.
 
 ---
 
@@ -506,6 +509,9 @@ Dipilih berdasarkan: kecocokan dengan Vercel (preferensi hosting), kebutuhan SEO
 - Pengajuan pembayaran mingguan dan multi-minggu ke depan oleh kader, termasuk unggah bukti privat.
 - Verifikasi pembayaran, penolakan dengan alasan, pencatatan pembayaran tunai, dan audit oleh role yang memiliki `kas.kelola`.
 - Matrix rekap tahunan serta ekspor CSV per periode untuk Admin/Bendahara.
+- Ringkasan kader untuk minggu lunas/menunggu/menunggak hingga pekan berjalan, total nominal tunggakan, dan CTA ajukan ulang setelah penolakan.
+- Antrean verifikasi yang memperlihatkan umur pengajuan untuk membantu bendahara memprioritaskan transaksi tertua.
+- Pastikan rekening/QRIS dan tarif aktif tersedia sebelum menganggap alur pembayaran siap operasional.
 - **Output Fase 5:** alur kas mingguan dapat ditelusuri dari pengajuan sampai verifikasi dan rekap.
 
 ---
