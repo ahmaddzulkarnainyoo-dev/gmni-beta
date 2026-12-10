@@ -57,7 +57,7 @@ export function FormProfil({ awal }: { awal: NilaiProfil }) {
   }
 
   return (
-    <form onSubmit={simpan} className="mt-6 border-2 border-hitam-900 bg-white p-5">
+    <form id="form-profil" onSubmit={simpan} className="mt-6 border-2 border-hitam-900 bg-white p-5">
       <p className="font-serif text-lg font-bold text-hitam-900">Identitas Profil</p>
       <p className="mt-1 text-sm text-hitam-500">Data ini tampil di profil publik dan membantu pembaca mengenal latar kader.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">

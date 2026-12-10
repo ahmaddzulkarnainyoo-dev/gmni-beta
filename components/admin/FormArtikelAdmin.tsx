@@ -399,7 +399,7 @@ const [bukaPratinjau, setBukaPratinjau] = useState(false);
             value={konten}
             onChange={(e) => setKonten(e.target.value)}
             className="min-h-[55vh] w-full resize-none border-0 bg-transparent px-0 py-0 font-sans text-lg leading-[1.85] text-hitam-800 outline-none placeholder:text-hitam-300"
-            placeholder={"Tulis di sini…\n\nGunakan Markdown sederhana:\n## Judul Bagian\n\nParagraf pembuka...\n\n- poin pertama\n- poin kedua\n\n**teks tebal** atau _teks miring_\n\nSisip media: ![keterangan](url-gambar) atau :::youtube ID-VIDEO:::"}
+            placeholder={"Tulis di sini…\n\nGunakan ## Judul Bagian untuk subjudul dan ### Subbagian untuk tingkat berikutnya. Isi artikel dimulai sebagai paragraf biasa.\n\n## Judul Bagian\n\nParagraf pembuka...\n\n- poin pertama\n- poin kedua\n\n**teks tebal** atau _teks miring_\n\nSisip media: ![keterangan](url-gambar) atau :::youtube ID-VIDEO:::"}
           />
           <input
             ref={unggahGambarRef}
@@ -419,7 +419,7 @@ const [bukaPratinjau, setBukaPratinjau] = useState(false);
             {judul || "(tanpa judul)"}
           </h2>
           {ringkasan.trim() && (
-            <p className="mt-3 border-l-4 border-gmnimerah-500 pl-3 font-serif text-base italic text-hitam-600">
+            <p className="article-dek mt-3 font-serif text-base text-hitam-600">
               {ringkasan}
             </p>
           )}
@@ -725,7 +725,7 @@ const [bukaPratinjau, setBukaPratinjau] = useState(false);
                 {judul || "(tanpa judul)"}
               </h1>
               {ringkasan.trim() && (
-                <p className="mt-3 border-l-4 border-gmnimerah-500 pl-3 font-serif text-base italic text-hitam-600">
+                <p className="article-dek mt-3 font-serif text-base text-hitam-600">
                   {ringkasan}
                 </p>
               )}

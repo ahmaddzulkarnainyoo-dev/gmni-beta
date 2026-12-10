@@ -61,20 +61,17 @@ function teksDenganBatas(ctx: CanvasRenderingContext2D, teks: string, lebar: num
   return `${hasil.trimEnd()}…`;
 }
 
-function gambarLogo(ctx: CanvasRenderingContext2D, warna: string, x: number, y: number) {
+function gambarLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, x: number, y: number, ukuran: number) {
+  if (!logo?.complete || !logo.naturalWidth) return;
   ctx.save();
-  ctx.fillStyle = warna;
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  for (let i = 0; i < 10; i += 1) {
-    const sudut = -Math.PI / 2 + (i * Math.PI) / 5;
-    const radius = i % 2 === 0 ? 38 : 16;
-    const px = x + Math.cos(sudut) * radius;
-    const py = y + Math.sin(sudut) * radius;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  ctx.arc(x + ukuran / 2, y + ukuran / 2, ukuran / 2 + 6, 0, Math.PI * 2);
   ctx.fill();
+  const skala = Math.min(ukuran / logo.naturalWidth, ukuran / logo.naturalHeight);
+  const lebar = logo.naturalWidth * skala;
+  const tinggi = logo.naturalHeight * skala;
+  ctx.drawImage(logo, x, y, lebar, tinggi);
   ctx.restore();
 }
 
@@ -99,7 +96,7 @@ function gambarCover(ctx: CanvasRenderingContext2D, cover: HTMLImageElement, x: 
   ctx.restore();
 }
 
-function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasProps, cover?: HTMLImageElement | null) {
+function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasProps, cover?: HTMLImageElement | null, logo?: HTMLImageElement | null) {
   const lebar = 1080;
   const tinggi = props.format === "story" ? 1920 : 1350;
   const skala = window.devicePixelRatio || 1;
@@ -113,49 +110,104 @@ function gambarKartu(canvas: HTMLCanvasElement, props: ArticleShareCardCanvasPro
   ctx.fillStyle = warna.latar;
   ctx.fillRect(0, 0, lebar, tinggi);
 
-  const tinggiCover = props.format === "story" ? 680 : 460;
-  if (cover) gambarCover(ctx, cover, 0, 0, lebar, tinggiCover, `${warna.latar}b8`);
+  const story = props.format === "story";
+  const bergambar = Boolean(cover);
+  const margin = story ? 78 : 72;
+  const sisiLogo = story ? 92 : 78;
+  const headerTinggi = story ? 202 : 174;
+  const footerY = tinggi - (story ? 84 : 70);
+  const lebarTeks = lebar - margin * 2;
 
-  gambarLogo(ctx, warna.aksen, 100, 112);
-  ctx.fillStyle = warna.teks;
-  ctx.font = "700 32px Arial, sans-serif";
-  ctx.fillText("INFO MARHAEN", 155, 108);
-  ctx.font = "400 20px Arial, sans-serif";
-  ctx.fillStyle = warna.sekunder;
-  ctx.fillText("MEDIA PERGERAKAN GMNI", 155, 140);
+  // The four compositions share a visual system, not a forced single layout.
+  if (bergambar) {
+    const heroY = headerTinggi;
+    const heroTinggi = story ? 650 : 474;
+    gambarCover(ctx, cover!, 0, heroY, lebar, heroTinggi, "#14141438");
+    ctx.fillStyle = warna.latar;
+    ctx.fillRect(0, 0, lebar, headerTinggi);
+    gambarLogo(ctx, logo ?? null, margin, 42, sisiLogo);
+    ctx.fillStyle = warna.teks;
+    ctx.font = `800 ${story ? 34 : 31}px Arial, sans-serif`;
+    ctx.fillText("INFO MARHAEN", margin + sisiLogo + 20, 87);
+    ctx.font = `600 ${story ? 20 : 18}px Arial, sans-serif`;
+    ctx.fillStyle = warna.sekunder;
+    ctx.fillText("MEDIA PERGERAKAN GMNI", margin + sisiLogo + 20, 119);
+    ctx.fillStyle = warna.latar;
+    ctx.fillRect(0, heroY + heroTinggi, lebar, tinggi - heroY - heroTinggi);
 
-  const ringkasan = baris(ctx, props.ringkasan || "Baca selengkapnya di Info Marhaen.", lebar - 144).slice(0, 2);
-  ctx.fillStyle = warna.sekunder;
-  ctx.font = "400 24px Arial, sans-serif";
-  ringkasan.forEach((teks, index) => ctx.fillText(teks, 72, tinggiCover + 72 + index * 34));
+    const kategoriY = heroY + heroTinggi + (story ? 84 : 70);
+    ctx.fillStyle = warna.aksen;
+    ctx.fillRect(margin, kategoriY - 30, 96, 8);
+    ctx.font = "700 23px Arial, sans-serif";
+    ctx.fillStyle = warna.sekunder;
+    ctx.fillText(teksDenganBatas(ctx, props.kategori.toLocaleUpperCase("id-ID"), lebarTeks), margin, kategoriY + 12);
+    const headlineTop = kategoriY + (story ? 96 : 82);
+    gambarHeadline(ctx, props.judul, margin, headlineTop, lebarTeks, footerY - 58 - headlineTop, warna.teks, story ? 78 : 76, story ? 52 : 48, story ? 7 : 5);
+  } else {
+    // Type-led artwork replaces the missing photograph with deliberate editorial geometry.
+    const pitaTinggi = story ? 390 : 300;
+    ctx.fillStyle = warna.aksen;
+    ctx.fillRect(0, 0, lebar, pitaTinggi);
+    ctx.fillStyle = "#ffffff18";
+    ctx.beginPath();
+    ctx.moveTo(lebar * 0.55, 0); ctx.lineTo(lebar, 0); ctx.lineTo(lebar, pitaTinggi); ctx.closePath(); ctx.fill();
+    gambarLogo(ctx, logo ?? null, margin, story ? 62 : 48, sisiLogo);
+    ctx.fillStyle = props.tema === "merah" ? "#ffffff" : "#ffffff";
+    ctx.font = `800 ${story ? 34 : 31}px Arial, sans-serif`;
+    ctx.fillText("INFO MARHAEN", margin + sisiLogo + 20, story ? 110 : 96);
+    ctx.font = `600 ${story ? 20 : 18}px Arial, sans-serif`;
+    ctx.fillStyle = "#ffffffd9";
+    ctx.fillText("MEDIA PERGERAKAN GMNI", margin + sisiLogo + 20, story ? 142 : 128);
+    ctx.font = `700 ${story ? 26 : 22}px Arial, sans-serif`;
+    ctx.fillText("GAGASAN • PERJUANGAN • PERUBAHAN", margin, story ? 300 : 244);
+    ctx.fillStyle = warna.latar;
+    ctx.fillRect(0, pitaTinggi, lebar, tinggi - pitaTinggi);
+    const kategoriY = pitaTinggi + (story ? 104 : 88);
+    ctx.fillStyle = warna.aksen;
+    ctx.fillRect(margin, kategoriY - 30, 96, 8);
+    ctx.font = "700 23px Arial, sans-serif";
+    ctx.fillStyle = warna.sekunder;
+    ctx.fillText(teksDenganBatas(ctx, props.kategori.toLocaleUpperCase("id-ID"), lebarTeks), margin, kategoriY + 12);
+    const headlineTop = kategoriY + (story ? 94 : 78);
+    gambarHeadline(ctx, props.judul, margin, headlineTop, lebarTeks, footerY - 58 - headlineTop, warna.teks, story ? 94 : 88, story ? 60 : 56, story ? 10 : 7);
+  }
 
-  const ukuranJudul = props.format === "story" ? 58 : 54;
-  const tinggiBarisJudul = ukuranJudul * 1.18;
-  const batasBarisJudul = props.format === "story" ? 5 : 4;
-  const judulBawah = tinggi - 152;
-  const judulAtasMinimum = tinggiCover + 150;
-  ctx.font = `700 ${ukuranJudul}px Georgia, "Times New Roman", serif`;
-  const semuaBarisJudul = baris(ctx, props.judul, lebar - 144);
-  const judul = semuaBarisJudul.slice(0, batasBarisJudul);
-  if (semuaBarisJudul.length > batasBarisJudul) judul[judul.length - 1] = teksDenganBatas(ctx, `${judul[judul.length - 1]} ${semuaBarisJudul[batasBarisJudul]}`, lebar - 144);
-  const judulAtas = Math.max(judulAtasMinimum, judulBawah - (judul.length - 1) * tinggiBarisJudul);
   ctx.fillStyle = warna.aksen;
-  ctx.fillRect(72, judulAtas - 68, 125, 10);
-  ctx.fillStyle = warna.sekunder;
-  ctx.font = "700 24px Arial, sans-serif";
-  ctx.fillText(teksDenganBatas(ctx, props.kategori.toUpperCase(), lebar - 144), 72, judulAtas - 22);
+  ctx.fillRect(margin, tinggi - (story ? 174 : 148), lebarTeks, 3);
+  ctx.font = `700 ${story ? 22 : 20}px Arial, sans-serif`;
   ctx.fillStyle = warna.teks;
-  judul.forEach((teks, index) => ctx.fillText(teks, 72, judulAtas + index * tinggiBarisJudul));
-  ctx.font = "700 22px Arial, sans-serif";
-  ctx.fillText(`Oleh ${teksDenganBatas(ctx, baris(ctx, props.penulis, lebar - 144)[0], 410)}`, 72, tinggi - 52);
-  ctx.font = "400 20px Arial, sans-serif";
-  const urlPendek = teksDenganBatas(ctx, props.url.replace(/^https?:\/\//, ""), 430);
-  ctx.fillText(urlPendek, lebar - 72 - ctx.measureText(urlPendek).width, tinggi - 52);
+  const penulis = teksDenganBatas(ctx, `Oleh ${props.penulis}`, lebarTeks * 0.56);
+  ctx.fillText(penulis, margin, tinggi - (story ? 124 : 108));
+  ctx.font = `400 ${story ? 20 : 18}px Arial, sans-serif`;
+  const urlPendek = teksDenganBatas(ctx, props.url.replace(/^https?:\/\//, ""), lebarTeks * 0.43);
+  ctx.fillStyle = warna.sekunder;
+  ctx.fillText(urlPendek, margin, tinggi - (story ? 86 : 76));
+}
+
+function gambarHeadline(ctx: CanvasRenderingContext2D, teks: string, x: number, y: number, lebar: number, tinggi: number, warna: string, ukuranAwal: number, ukuranMinimum: number, maxBaris: number) {
+  let ukuran = ukuranAwal;
+  let barisJudul: string[] = [];
+  while (ukuran > ukuranMinimum) {
+    ctx.font = `800 ${ukuran}px Georgia, "Times New Roman", serif`;
+    barisJudul = baris(ctx, teks, lebar);
+    if (barisJudul.length <= maxBaris && barisJudul.length * ukuran * 1.12 <= tinggi) break;
+    ukuran -= 2;
+  }
+  ctx.font = `800 ${ukuran}px Georgia, "Times New Roman", serif`;
+  barisJudul = baris(ctx, teks, lebar);
+  const tinggiBaris = ukuran * 1.12;
+  const muat = Math.max(1, Math.min(maxBaris, Math.floor(tinggi / tinggiBaris)));
+  const potong = barisJudul.length > muat;
+  const tampilan = barisJudul.slice(0, muat);
+  if (potong && tampilan.length) tampilan[tampilan.length - 1] = teksDenganBatas(ctx, `${tampilan[tampilan.length - 1].replace(/[\s.,;:!?-]+$/, "")}…`, lebar);
+  ctx.fillStyle = warna;
+  tampilan.forEach((barisTeks, index) => ctx.fillText(barisTeks, x, y + ukuran + index * tinggiBaris));
 }
 
 export const ArticleShareCardCanvas = forwardRef<ArticleShareCardCanvasHandle, ArticleShareCardCanvasProps>(function ArticleShareCardCanvas(props, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const coverRef = useRef<HTMLImageElement | null>(null);
+  const logoRef = useRef<HTMLImageElement | null>(null);
   const siapRef = useRef(false);
   const onReadyRef = useRef(props.onReady);
   const onCoverErrorRef = useRef(props.onCoverError);
@@ -181,25 +233,33 @@ export const ArticleShareCardCanvas = forwardRef<ArticleShareCardCanvasHandle, A
     let aktif = true;
     siapRef.current = false;
     onReadyRef.current?.(false);
+    let logoSiap = false;
+    let coverSiap = !renderProps.gambar;
     const render = () => {
       if (!aktif || !canvasRef.current) return;
-      gambarKartu(canvasRef.current, renderProps, coverRef.current);
-      siapRef.current = true;
-      onReadyRef.current?.(true);
+      gambarKartu(canvasRef.current, renderProps, coverRef.current, logoRef.current);
+      const siap = logoSiap && coverSiap;
+      siapRef.current = siap;
+      onReadyRef.current?.(siap);
     };
     // Render immediately without the cover so the preview never appears blank.
     coverRef.current = null;
+    logoRef.current = null;
     onCoverErrorRef.current?.(false);
     render();
+    const logo = new Image();
+    logo.onload = () => { if (aktif) { logoRef.current = logo; logoSiap = true; render(); } };
+    logo.onerror = () => { if (aktif) { logoSiap = true; render(); } };
+    logo.src = "/logo.png";
+    let image: HTMLImageElement | null = null;
     if (renderProps.gambar) {
-      const image = new Image();
+      image = new Image();
       image.crossOrigin = "anonymous";
-      image.onload = () => { coverRef.current = image; onCoverErrorRef.current?.(false); render(); };
-      image.onerror = () => { coverRef.current = null; onCoverErrorRef.current?.(true); render(); };
+      image.onload = () => { if (aktif) { coverRef.current = image; coverSiap = true; onCoverErrorRef.current?.(false); render(); } };
+      image.onerror = () => { if (aktif) { coverRef.current = null; coverSiap = true; onCoverErrorRef.current?.(true); render(); } };
       image.src = renderProps.gambar;
-      return () => { aktif = false; image.onload = null; image.onerror = null; };
     }
-    return () => { aktif = false; };
+    return () => { aktif = false; if (image) { image.onload = null; image.onerror = null; } logo.onload = null; logo.onerror = null; };
   }, [renderProps]);
   return <canvas ref={canvasRef} aria-busy={!siapRef.current} aria-label="Pratinjau kartu artikel" className="block h-auto w-full border-2 border-hitam-900 shadow-[6px_6px_0_#141414]" />;
 });

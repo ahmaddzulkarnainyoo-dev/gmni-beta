@@ -112,26 +112,19 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
 
     const ids = new Set<string>();
     const hasil: Heading[] = [];
-    elemen.querySelectorAll<HTMLElement>("h2, h3, p").forEach((node, indeks) => {
+    elemen.querySelectorAll<HTMLElement>("h2, h3").forEach((node, indeks) => {
       const teks = node.textContent?.trim() ?? "";
-      const paragrafJudul =
-        node.tagName === "P" &&
-        (Boolean(node.querySelector("strong:only-child, b:only-child")) ||
-          (teks.length <= 90 && !/[.!;:]$/.test(teks)));
-      if (!node.matches("h2, h3") && !paragrafJudul) return;
-      const target = node.matches("strong, b") ? node.parentElement : node;
-      if (!target) return;
       if (!teks) return;
       const dasar = slugHeading(teks, indeks);
       let id = dasar;
       let nomor = 2;
       while (ids.has(id)) id = `${dasar}-${nomor++}`;
       ids.add(id);
-      target.id = id;
+      node.id = id;
       hasil.push({
         id,
         teks,
-        level: target.tagName === "H3" ? 3 : 2,
+        level: node.tagName === "H3" ? 3 : 2,
       });
     });
     setHeading(hasil);

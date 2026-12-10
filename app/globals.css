@@ -101,6 +101,15 @@
     line-height: 1.82;
   }
 
+  .article-dek {
+    border-left: 3px solid var(--color-gmnimerah-500);
+    padding-left: 0.9rem;
+    font-size: clamp(1.125rem, 1rem + 0.35vw, 1.375rem);
+    line-height: 1.55;
+    font-weight: 500;
+    color: var(--color-hitam-600);
+  }
+
   .reader-shell {
     position: relative;
     --reader-paper: var(--color-kertas-100);

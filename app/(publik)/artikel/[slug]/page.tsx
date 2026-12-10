@@ -125,7 +125,7 @@ export default async function HalamanArtikel({
         </h1>
 
         {artikel.ringkasan && (
-          <p className="mt-4 max-w-[62ch] font-serif text-lg leading-relaxed text-hitam-600 md:text-xl">
+          <p className="article-dek mt-4 max-w-[62ch] font-serif text-lg leading-relaxed text-hitam-600 md:text-xl">
             {artikel.ringkasan}
           </p>
         )}

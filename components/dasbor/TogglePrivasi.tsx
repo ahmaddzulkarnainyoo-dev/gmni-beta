@@ -54,6 +54,7 @@ export function TogglePrivasi({ aktif }: { aktif: boolean }) {
         <button
           type="button"
           role="switch"
+          aria-label="Sembunyikan profil dari pencarian publik dan pesan langsung"
           aria-checked={nilai}
           onClick={toggle}
           disabled={memuat}
