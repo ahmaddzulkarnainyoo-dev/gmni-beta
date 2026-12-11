@@ -846,6 +846,64 @@ Keputusan pemilik proyek menggantikan pembatasan permission pada §13.12: semua 
 - Mode **Bandingkan Sumber** tetap tersedia sebagai analisis terpisah untuk 2–5 artikel. Laporan lama tanpa mode eksplisit diperlakukan sebagai laporan perbandingan agar tetap kompatibel.
 - Arah visual: meja baca redaksi dengan hierarki editorial, kertas hangat, tinta hitam, aksen merah GMNI, dan anotasi kutipan. Tampilkan bukti sebelum interpretasi; hindari kartu metrik dekoratif dan visualisasi yang tidak membantu keputusan.
 
+### 13.15 Blueprint Produk Radar Narasi — Disepakati (2026-12-11)
+
+Bagian ini menjadi acuan UX dan alur produk. Implementasi lama yang menaruh seluruh pengalaman di satu form dashboard tidak lagi dianggap sebagai target akhir.
+
+#### Prinsip pengalaman
+
+1. Radar Narasi adalah **ruang kajian**, bukan form AI biasa. Pengguna harus memahami metode, batasan, dan bentuk bukti sebelum diminta memasukkan data.
+2. Alur utama berbentuk corong: **isu → kumpulan sumber → keluarga narasi → bukti/pendalaman**. Setiap tahap harus bisa ditinjau dan dikoreksi pengguna.
+3. Bukti selalu mendahului interpretasi. Tidak ada skor “propaganda”, ranking media, atau label niat.
+4. Hasil yang sama harus dapat dibaca lewat beberapa lensa: ringkasan, cluster/peta, tabel bukti, linimasa, dan kajian siap pakai.
+5. Semua interpretasi AI harus menampilkan kutipan sumber, pembacaan alternatif, keterbatasan, dan langkah verifikasi.
+
+#### Arsitektur halaman yang wajib
+
+| Halaman | Tanggung jawab | Kriteria selesai |
+|---|---|---|
+| `/dasbor/radar` | Landing/sambutan Radar | Full-bleed, ilustrasi funnel, penjelasan 4 tahap, CTA “Mulai analisis”, CTA cara kerja, responsif mobile/desktop, reduced-motion |
+| `/dasbor/radar/ruang` | Workspace analisis | Halaman baru yang fokus pada analisis; stepper 01–04, input isu, pencarian kandidat sumber, pemilihan 2–10 sumber, preview cluster, dan tombol lanjut |
+| `/dasbor/radar/analisis/[id]` | Hasil dan pendalaman | Header konteks, tabs multi-view, bukti tertaut, timeline, daftar sumber, kajian, chat kontekstual, dan aksi kembali ke workspace/landing |
+
+Landing tidak boleh langsung menampilkan form API key, statistik kosong, atau riwayat sebagai fokus pertama. Pengaturan BYOK tetap tersedia di workspace sebagai panel sekunder yang dapat dibuka saat analisis akan dijalankan.
+
+#### Kontrak mode analisis
+
+- **Bedah Bahasa & Framing:** tepat 1 artikel; keluaran berupa anotasi kutipan, jenis sinyal bahasa, analisis, pembacaan alternatif, dan verifikasi.
+- **Bandingkan Sumber:** 2–10 artikel; sistem boleh menawarkan hingga 10 kandidat dari RSS, tetapi pengguna memilih sumber sebelum analisis. Keluaran berupa cluster narasi, perbedaan penekanan, tabel sumber, dan linimasa.
+- Cluster berbasis kemiripan kosakata/tema adalah **alat eksplorasi**, bukan bukti koordinasi, bot, atau kampanye.
+- Sumber gagal, tanggal hilang, dan ketidakpastian model harus terlihat; sistem tidak boleh mengisi data yang tidak tersedia seolah-olah faktual.
+
+#### Visual dan interaksi
+
+- **Desktop:** layout editorial dua kolom pada landing; workspace memakai kanvas utama + rail konteks; hasil memakai tab horizontal dan panel bukti.
+- **Mobile:** satu kolom; stepper berubah menjadi progress bar/accordion; tabel dapat di-scroll horizontal; CTA utama sticky di bawah dengan safe-area; tidak ada teks kecil di bawah 12px untuk konten penting.
+- Palet: kertas hangat, tinta hitam, merah GMNI untuk aksi/peringatan, emas kusam untuk tahapan aktif. Animasi hanya menjelaskan aliran data dan harus menghormati `prefers-reduced-motion`.
+- Semua kontrol utama memiliki target sentuh minimum 44px, fokus keyboard terlihat, dan label aksesibel.
+
+#### Acceptance criteria P1
+
+1. Mengunjungi `/dasbor/radar` selalu menyambut pengguna dengan landing Radar; tidak ada form dashboard yang tampil sebelum CTA dimulai.
+2. CTA “Mulai analisis” membawa pengguna ke halaman workspace terpisah tanpa kehilangan konteks atau membuka tab baru.
+3. Pengguna dapat memasukkan isu, menemukan kandidat sumber, memilih 2–10 URL unik, melihat cluster preview, lalu lanjut ke analisis.
+4. Pengguna dapat kembali ke landing tanpa kehilangan draft workspace yang masih aktif.
+5. Hasil analisis memiliki minimal lima view: Ringkasan, Cluster/Pola, Linimasa, Sumber, dan Kajian; Bedah Bahasa menambahkan view anotasi dan verifikasi.
+6. Layout lulus audit viewport 360px, 768px, dan 1440px; tidak ada overflow horizontal kecuali tabel yang memang dapat di-scroll.
+7. Build production wajib berasal dari commit yang memuat komponen Radar terbaru; deployment Vercel harus diverifikasi pada URL production, bukan hanya local typecheck.
+
+#### Roadmap eksekusi
+
+| Fase | Fokus | Output wajib | Gate sebelum lanjut |
+|---|---|---|---|
+| P0 | Rilis dan fondasi | Pastikan branch production berisi Radar terbaru, perbaiki error TypeScript, verifikasi env/migration | Vercel Ready + route landing tampil |
+| P1 | Shell pengalaman | Pisahkan landing `/radar` dan workspace `/radar/ruang`; pertahankan draft isu/URL saat berpindah halaman | CTA dan tombol kembali lulus desktop/mobile |
+| P2 | Corong sumber | Discovery RSS, pemilihan kandidat, validasi URL, deduplikasi, batas 2–10, preview cluster deterministik | Dataset yang sama menghasilkan cluster dan urutan yang sama |
+| P3 | Hasil kajian | Bangun view Ringkasan, Cluster, Tabel, Linimasa, Sumber, Kajian; tautkan setiap klaim ke bukti | Tidak ada temuan tanpa sumber/kutipan atau label ketidakpastian |
+| P4 | Keandalan dan audit | Retry/timeout yang jelas, telemetry error, akses pemilik, BYOK aman, audit a11y/responsive, uji production | Smoke test 360/768/1440px dan redeploy production berhasil |
+
+Urutan kerja yang disarankan: **P0 → P1 → P2 → P3 → P4**. Jangan menambah visualisasi baru sebelum kontrak data, bukti, dan perilaku kembali antar-halaman stabil.
+
 ## 14. LAMPIRAN
 
 ### 13.1 Istilah Kunci

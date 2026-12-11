@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import type { StatusArtikel } from "@prisma/client";
 import { LABEL_STATUS, GAYA_STATUS } from "@/lib/label-status";
 import { TombolAjukan } from "@/components/dasbor/TombolAjukan";
 import { TombolArsipTulisan } from "@/components/dasbor/TombolArsipTulisan";
 import { cn } from "@/lib/utils";
 
 type Tulisan = {
-  id: string; judul: string; slug: string; status: string;
+  id: string; judul: string; slug: string; status: StatusArtikel;
   visibilitasPenulis: string; catatanRevisi: string | null;
   tanggalTerbit: Date | null; updatedAt: Date; kategori: { nama: string };
 };
