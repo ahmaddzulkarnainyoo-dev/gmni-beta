@@ -69,6 +69,7 @@ export default async function HalamanProfil({
     include: {
       role: { select: { nama: true } },
       fokusIsu: { select: { tag: { select: { id: true, nama: true } } } },
+      streak: { select: { jumlahHariBeruntun: true } },
     },
   });
   if (!profil || profil.statusAkun !== "AKTIF") notFound();
@@ -211,7 +212,14 @@ export default async function HalamanProfil({
         </div>
       )}
 
-      <section className="mt-6 flex flex-col gap-6 border-2 border-hitam-900 bg-white p-6 md:flex-row md:p-8">
+      <nav aria-label="Bagian profil" className="mt-6 flex gap-2 overflow-x-auto border-b border-hitam-200 pb-3">
+        <a href="#ringkasan-profil" className="shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700">Ringkasan</a>
+        <a href="#catatan-pergerakan" className="shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700">Catatan</a>
+        <a href="#lencana-perjuangan" className="shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700">Lencana</a>
+        <a href="#tulisan-kader" className="shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700">Tulisan</a>
+      </nav>
+
+      <section id="ringkasan-profil" aria-labelledby="judul-profil-publik" className="mt-6 flex scroll-mt-24 flex-col gap-6 border-2 border-hitam-900 bg-white p-6 shadow-[4px_4px_0_0_rgba(20,20,20,0.08)] md:flex-row md:p-8">
         <div className="h-28 w-28 shrink-0 overflow-hidden border-2 border-hitam-900 bg-hitam-900 md:h-36 md:w-36">
           {profil.fotoProfil ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -235,7 +243,7 @@ export default async function HalamanProfil({
               {profil.role.nama}
             </span>
           </div>
-          <h1 className="mt-2 font-serif text-3xl font-extrabold leading-tight text-hitam-900 md:text-4xl">
+          <h1 id="judul-profil-publik" className="mt-2 font-serif text-3xl font-extrabold leading-tight text-hitam-900 md:text-4xl">
             {profil.namaLengkap}
           </h1>
           {profil.daerahAsal && (
@@ -257,11 +265,14 @@ export default async function HalamanProfil({
               </p>
               <ul className="mt-2 flex flex-wrap gap-2" aria-label="Fokus isu kader">
                 {profil.fokusIsu.map(({ tag }) => (
-                  <li
-                    key={tag.id}
-                    className="border border-hitam-300 bg-kertas-100 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-700"
-                  >
-                    {tag.nama}
+                  <li key={tag.id}>
+                    <Link
+                      href={`/cari?q=${encodeURIComponent(tag.nama)}`}
+                       className="inline-flex min-h-8 items-center border border-hitam-300 bg-kertas-100 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-700 transition-colors hover:border-gmnimerah-500 hover:text-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700"
+                      aria-label={`Jelajahi isu ${tag.nama}`}
+                    >
+                      {tag.nama}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -279,27 +290,29 @@ export default async function HalamanProfil({
           <p className="mt-4 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
             Bergabung {fmtTanggal(profil.tanggalBergabung)}
           </p>
-          {bisaDm && (
-            <Link
-              href={`/dasbor/pesan?dengan=${profil.username}`}
-              className="mt-4 inline-block bg-gmnimerah-500 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-600"
-            >
-              Kirim Pesan
-            </Link>
-          )}
-          {!pemilik && (
-            <TombolIkuti
-              username={profil.username}
-              awalMengikuti={Boolean(sudahMengikuti)}
-              login={Boolean(sesi)}
-            />
-          )}
-          {sesi && !pemilik && (
-            <TombolBlokir
-              username={profil.username}
-              namaLengkap={profil.namaLengkap}
-            />
-          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {bisaDm && (
+              <Link
+                href={`/dasbor/pesan?dengan=${profil.username}`}
+                 className="inline-flex min-h-11 items-center bg-gmnimerah-500 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700"
+              >
+                Kirim Pesan
+              </Link>
+            )}
+            {!pemilik && (
+              <TombolIkuti
+                username={profil.username}
+                awalMengikuti={Boolean(sudahMengikuti)}
+                login={Boolean(sesi)}
+              />
+            )}
+            {sesi && !pemilik && (
+              <TombolBlokir
+                username={profil.username}
+                namaLengkap={profil.namaLengkap}
+              />
+            )}
+          </div>
           <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
             <span className="font-bold text-hitam-700">{statPengikut}</span> Pengikut ·{" "}
             <span className="font-bold text-hitam-700">{statDiikuti}</span> Mengikuti
@@ -307,17 +320,39 @@ export default async function HalamanProfil({
         </div>
       </section>
 
-      <section className="mt-6 grid grid-cols-2 gap-3 border-2 border-hitam-900 bg-white p-4 sm:grid-cols-4" aria-label="Statistik profil">
-        {[ ["Artikel terbit", statArtikel], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0], ["Komentar", statKomentar], ["Pengikut", statPengikut] ].map(([label, nilai]) => <div key={label as string}><p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</p><p className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">{nilai}</p></div>)}
+      <section className="mt-6 grid grid-cols-2 gap-3 border-2 border-hitam-900 bg-white p-4 sm:grid-cols-4" aria-labelledby="judul-statistik-profil">
+        <h2 id="judul-statistik-profil" className="sr-only">Ringkasan kontribusi</h2>
+        {[ ["Artikel terbit", statArtikel], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0], ["Komentar", statKomentar], ["Pengikut", statPengikut] ].map(([label, nilai]) => <dl key={label as string}><dt className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</dt><dd className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">{nilai}</dd></dl>)}
       </section>
 
-      <section className="mt-12">
+      {pemilik && (
+        <section aria-labelledby="judul-perjalanan-kontribusi" className="mt-6 border-2 border-hitam-900 bg-kertas-100 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">Perjalanan kontribusi</p>
+              <h2 id="judul-perjalanan-kontribusi" className="mt-1 font-serif text-xl font-extrabold text-hitam-900">Konsistensi kader</h2>
+              <p className="mt-1 text-sm text-hitam-600">Kemajuan ini hanya untukmu dan tidak menjadi ukuran nilai kader lain.</p>
+            </div>
+             <Link href="/dasbor/pencapaian" className="inline-flex min-h-10 items-center border-2 border-hitam-900 bg-white px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">Lihat pencapaian</Link>
+          </div>
+          <div className="mt-4 flex items-end gap-3 border-t border-hitam-200 pt-4">
+            <p className="font-serif text-4xl font-extrabold leading-none text-hitam-900">{profil.streak?.jumlahHariBeruntun ?? 0}</p>
+            <p className="pb-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">hari aktif beruntun</p>
+          </div>
+        </section>
+      )}
+
+      <section id="catatan-pergerakan" aria-labelledby="judul-catatan-pergerakan" className="mt-12 scroll-mt-24">
         <KickerLabel>Suara Kader</KickerLabel>
-        <h2 className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
+        <h2 id="judul-catatan-pergerakan" className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
           Catatan Pergerakan <span className="text-gmnimerah-600">({postingan.length})</span>
         </h2>
         {postingan.length === 0 ? (
-          <p className="mt-4 text-sm italic text-hitam-400">Belum ada catatan singkat dari kader ini.</p>
+          <div className="mt-4 border-2 border-dashed border-hitam-200 bg-kertas-100 p-6">
+            <p className="font-serif text-lg font-bold text-hitam-900">Belum ada catatan pergerakan.</p>
+            <p className="mt-1 text-sm text-hitam-500">Catatan singkat tentang isu dan kerja kader akan muncul di sini.</p>
+            {pemilik && <Link href="/dasbor/feed" className="mt-4 inline-flex min-h-10 items-center border-2 border-hitam-900 bg-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700">Tulis catatan pertama</Link>}
+          </div>
         ) : (
           <div className="mt-5 space-y-3">
             {postingan.map((post) => (
@@ -328,21 +363,30 @@ export default async function HalamanProfil({
                   <span>{post._count.komentar} komentar</span>
                   <time>{fmtTanggal(post.createdAt)}</time>
                 </div>
+                <Link
+                  href={`/dasbor/feed#post-${post.id}`}
+                   className="mt-3 inline-flex min-h-9 items-center font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700"
+                >
+                  Buka percakapan
+                  <span aria-hidden className="ml-1">→</span>
+                </Link>
               </article>
             ))}
           </div>
         )}
       </section>
 
-      <section className="mt-12">
+      <section id="lencana-perjuangan" aria-labelledby="judul-lencana-perjuangan" className="mt-12 scroll-mt-24">
         <KickerLabel>Lencana Perjuangan</KickerLabel>
-        <h2 className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
+        <h2 id="judul-lencana-perjuangan" className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
           Trophy Case <span className="text-gmnimerah-600">({lencana.length})</span>
         </h2>
         {lencana.length === 0 ? (
-          <p className="mt-4 text-sm italic text-hitam-400">
-            Kader ini belum meraih lencana.
-          </p>
+          <div className="mt-4 border-2 border-dashed border-hitam-200 bg-kertas-100 p-6">
+            <p className="font-serif text-lg font-bold text-hitam-900">Belum ada lencana.</p>
+            <p className="mt-1 text-sm text-hitam-500">Lencana diberikan untuk berbagai bentuk kontribusi, bukan hanya jumlah tulisan.</p>
+            {pemilik && <Link href="/dasbor/pencapaian" className="mt-4 inline-flex min-h-10 items-center border-2 border-hitam-900 bg-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700">Lihat cara mendapatkannya</Link>}
+          </div>
         ) : (
           <div className="mt-4 flex flex-wrap gap-2">
             {lencana.map((b) => {
@@ -369,19 +413,18 @@ export default async function HalamanProfil({
         )}
       </section>
 
-      <section className="mt-12">
+      <section id="tulisan-kader" aria-labelledby="judul-tulisan-kader" className="mt-12 scroll-mt-24">
         <KickerLabel>Tulisan Kader</KickerLabel>
-        <h2 className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
+        <h2 id="judul-tulisan-kader" className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">
           Artikel Terbit <span className="text-gmnimerah-600">({artikel.length})</span>
         </h2>
         {artikel.length === 0 ? (
           <div className="mt-6 border-4 border-dashed border-hitam-200 bg-kertas-100 p-10 text-center">
-            <p className="font-serif text-xl font-bold text-hitam-900">
-              Belum ada artikel terbit.
-            </p>
+            <p className="font-serif text-xl font-bold text-hitam-900">Belum ada artikel terbit.</p>
             <p className="mt-2 text-sm text-hitam-500">
               Tulisan kader yang sudah disetujui redaksi akan tampil di sini.
             </p>
+            {pemilik && <Link href="/dasbor/tulis" className="mt-5 inline-flex min-h-10 items-center bg-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700">Mulai menulis</Link>}
           </div>
         ) : (
           <div className="mt-6 grid gap-6 md:grid-cols-3">

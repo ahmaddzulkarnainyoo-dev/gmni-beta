@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireAuthUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { amanAsync } from "@/lib/kueri-aman";
-import { LogoGMNI } from "@/components/brand/LogoGMNI";
 import { DasborDrawer } from "@/components/dasbor/DasborDrawer";
 import { DasborSidebar } from "@/components/dasbor/DasborSidebar";
 import { DasborBottomNav } from "@/components/dasbor/DasborBottomNav";
@@ -56,7 +55,11 @@ export default async function DasborLayout({
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           {/* Drawer mobile (hamburger + breadcrumb) — tersembunyi di md ke atas */}
           <DasborDrawer menu={menuDrawer} namaKader={user.name ?? "Kader"} />
-          <LogoGMNI warne="putih" className="hidden h-8 w-8 md:block" />
+          <img
+            src="/logo.png"
+            alt="Lambang GMNI"
+            className="h-8 w-8 shrink-0 rounded-full object-contain"
+          />
           <Link href="/dasbor" className="font-serif text-lg font-bold">
             info{" "}
             <span className="italic text-gmnimerah-400">Marhaen</span>
@@ -68,7 +71,11 @@ export default async function DasborLayout({
       </header>
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 gap-6 px-4 py-6 pb-24 md:pb-6">
-        <DasborSidebar menu={menu} namaKader={user.name ?? "Kader"} />
+        <DasborSidebar
+          menu={menu}
+          namaKader={user.name ?? "Kader"}
+          username={user.username}
+        />
         <main id="konten" className="min-w-0 flex-1">{children}</main>
       </div>
       <DasborBottomNav
