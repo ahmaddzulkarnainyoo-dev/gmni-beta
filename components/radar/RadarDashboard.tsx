@@ -41,6 +41,7 @@ type Mode = "BEDAH_BAHASA" | "BANDINGKAN_SUMBER";
 type DiscoveredSource = { title: string; url: string; publishedAt: string | null; source: string | null };
 type ClusterPreview = { id: string; label: string; keywords: string[]; sourceUrls: string[] };
 type ClusterSource = { url: string; title: string; date: string | null; index: number };
+type ClusterFailure = { url: string; errorCode: string };
 type EvidenceView = "cluster" | "table" | "timeline";
 
 function tanggal(nilai: string) {
@@ -85,6 +86,7 @@ export function RadarDashboard({
   const [clustering, setClustering] = useState(false);
   const [clusters, setClusters] = useState<ClusterPreview[]>([]);
   const [clusterSources, setClusterSources] = useState<ClusterSource[]>([]);
+  const [clusterFailures, setClusterFailures] = useState<ClusterFailure[]>([]);
   const [evidenceView, setEvidenceView] = useState<EvidenceView>("cluster");
 
   const jumlahSelesai = laporan.filter((item) => item.status === "SELESAI").length;
@@ -105,9 +107,9 @@ export function RadarDashboard({
     setClustering(true); setError(""); setMessage("Membaca sumber dan menyusun cluster awal…");
     try {
       const response = await fetch("/api/radar/cluster", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ urls: uniqueUrls }) });
-      const data = await response.json() as { clusters?: ClusterPreview[]; sources?: ClusterSource[]; error?: string };
+      const data = await response.json() as { clusters?: ClusterPreview[]; sources?: ClusterSource[]; failed?: ClusterFailure[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Cluster belum dapat disusun.");
-      setClusters(data.clusters ?? []); setClusterSources(data.sources ?? []); setEvidenceView("cluster"); setMessage("Cluster awal selesai. Periksa sumbernya sebelum menjalankan analisis AI.");
+      setClusters(data.clusters ?? []); setClusterSources(data.sources ?? []); setClusterFailures(data.failed ?? []); setEvidenceView("cluster"); setMessage("Cluster awal selesai. Periksa sumbernya sebelum menjalankan analisis AI.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Cluster belum dapat disusun."); setMessage(""); }
     finally { setClustering(false); }
   }
@@ -144,13 +146,17 @@ export function RadarDashboard({
         : "Bandingkan Sumber membutuhkan 2 sampai 10 URL, satu URL per baris.");
       return;
     }
+    if (mode === "BANDINGKAN_SUMBER" && clusters.length === 0) {
+      setError("Susun cluster awal dulu agar peta narasi yang kamu lihat menjadi bagian dari hasil analisis.");
+      return;
+    }
     setBusy(true);
     setMessage("Mengambil sumber dan menyusun analisis. Proses ini dapat memerlukan hingga satu menit.");
     try {
       const response = await fetch("/api/radar", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode, topik, urls }),
+        body: JSON.stringify({ mode, topik, urls, previewClusters: mode === "BANDINGKAN_SUMBER" ? clusters : undefined }),
       });
       const data = await response.json() as { id?: string; error?: string };
       if (!response.ok || !data.id) throw new Error(data.error ?? "Analisis gagal dibuat.");
@@ -318,9 +324,10 @@ export function RadarDashboard({
           {clusters.length > 0 && mode === "BANDINGKAN_SUMBER" && (
             <section aria-label="Pratinjau cluster narasi" className="border border-hitam-900 bg-hitam-900 p-4 text-white">
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#c49a55]">Tahap 04 / pendalaman</p><h3 className="mt-1 font-serif text-xl">Peta narasi awal</h3></div>
+                <div><p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#c49a55]">Tahap 03 / cluster</p><h3 className="mt-1 font-serif text-xl">Peta narasi awal</h3></div>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-white/60">{clusters.length} cluster · {clusterSources.length} sumber</span>
               </div>
+              {clusterFailures.length > 0 && <p role="alert" className="mt-3 border-l-2 border-red-300 bg-red-950/40 px-3 py-2 text-xs leading-5 text-red-100">{clusterFailures.length} sumber tidak masuk peta karena gagal dibaca. Periksa URL sebelum melanjutkan.</p>}
               <div className="mt-4 flex flex-wrap gap-1 border-b border-white/15 pb-2" role="tablist" aria-label="Cara melihat bukti">
                 {([["cluster", "Peta cluster"], ["table", "Tabel sumber"], ["timeline", "Linimasa"]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={evidenceView === value} onClick={() => setEvidenceView(value)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${evidenceView === value ? "bg-[#c49a55] text-hitam-900" : "text-white/70 hover:bg-white/10"}`}>{label}</button>)}
               </div>
@@ -350,6 +357,7 @@ export function RadarDashboard({
             {busy ? "Membaca artikel…" : mode === "BEDAH_BAHASA" ? "Bedah artikel" : "Bandingkan artikel"}
           </button>
           {!hasKey && databaseReady && <p className="text-sm text-gmnimerah-700">Atur API key AI sebelum memulai analisis.</p>}
+          {mode === "BANDINGKAN_SUMBER" && clusters.length === 0 && uniqueUrls.length >= 2 && <p className="text-sm text-gmnimerah-700">Susun cluster awal sebelum menjalankan analisis agar hasilnya konsisten dengan peta narasi.</p>}
           {hasKey && !encryptionReady && <p className="text-sm text-gmnimerah-700">Pengelola situs perlu memulihkan konfigurasi keamanan Radar sebelum analisis bisa dilanjutkan.</p>}
           {busy && <p role="status" aria-live="polite" className="text-sm text-hitam-600">{message}</p>}
         </form>

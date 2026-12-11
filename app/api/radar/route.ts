@@ -12,6 +12,8 @@ import { pulihkanAnalisisRadarUsang } from "@/lib/radar-recovery";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+type PreviewCluster = { id: string; label: string; keywords: string[]; sourceUrls: string[] };
+
 function balasanAkses(status: number) {
   return NextResponse.json(
     { error: status === 401 ? "Sesi tidak aktif." : "Tidak memiliki izin Radar." },
@@ -53,9 +55,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { mode?: unknown; topik?: unknown; urls?: unknown };
+  let body: { mode?: unknown; topik?: unknown; urls?: unknown; previewClusters?: unknown };
   try {
-    body = (await request.json()) as { mode?: unknown; topik?: unknown; urls?: unknown };
+    body = (await request.json()) as { mode?: unknown; topik?: unknown; urls?: unknown; previewClusters?: unknown };
   } catch {
     return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
   }
@@ -64,18 +66,33 @@ export async function POST(request: Request) {
   const urls = Array.isArray(body.urls)
     ? [...new Set(body.urls.filter((url): url is string => typeof url === "string").map((url) => url.trim()).filter(Boolean))]
     : [];
+  const previewClusters: PreviewCluster[] = Array.isArray(body.previewClusters)
+    ? body.previewClusters.flatMap((item): PreviewCluster[] => {
+        if (!item || typeof item !== "object") return [];
+        const value = item as Record<string, unknown>;
+        if (typeof value.id !== "string" || typeof value.label !== "string" || !Array.isArray(value.keywords) || !Array.isArray(value.sourceUrls)) return [];
+        const sourceUrls = value.sourceUrls.filter((url): url is string => typeof url === "string" && urls.includes(url)).slice(0, 10);
+        if (!sourceUrls.length) return [];
+        return [{
+          id: value.id.slice(0, 80),
+          label: value.label.trim().slice(0, 180) || "Narasi",
+          keywords: value.keywords.filter((keyword): keyword is string => typeof keyword === "string").map((keyword) => keyword.trim().slice(0, 60)).filter(Boolean).slice(0, 8),
+          sourceUrls: [...new Set(sourceUrls)],
+        }];
+      })
+    : [];
   if (
     !topik ||
     topik.length > 160 ||
     (mode !== ModeRadar.BEDAH_BAHASA && mode !== ModeRadar.BANDINGKAN_SUMBER) ||
     (mode === ModeRadar.BEDAH_BAHASA && urls.length !== 1) ||
-    (mode === ModeRadar.BANDINGKAN_SUMBER && (urls.length < 2 || urls.length > 10))
+    (mode === ModeRadar.BANDINGKAN_SUMBER && (urls.length < 2 || urls.length > 10 || previewClusters.length === 0))
   ) {
     return NextResponse.json(
       {
         error: mode === ModeRadar.BEDAH_BAHASA
           ? "Pertanyaan wajib diisi dan Bedah Bahasa memerlukan tepat 1 URL artikel."
-          : "Pilih mode analisis, lalu masukkan 2 sampai 10 URL unik untuk membandingkan sumber.",
+          : "Susun cluster awal, lalu masukkan 2 sampai 10 URL unik untuk membandingkan sumber.",
       },
       { status: 400 },
     );
@@ -106,7 +123,7 @@ export async function POST(request: Request) {
   try {
     const fetched = await Promise.all(urls.map(async (url) => {
       try {
-        return { ok: true as const, data: await scrapeUrl(url) };
+        return { ok: true as const, url, data: await scrapeUrl(url) };
       } catch (error) {
         const code = error instanceof ScrapeError ? error.code : "SCRAPE_GAGAL";
         return { ok: false as const, url, code };
@@ -180,7 +197,27 @@ export async function POST(request: Request) {
         dekripsiApiKey(key.encryptedKey),
         topik,
         usable,
+        previewClusters,
       );
+      const sourceIdByUrl = new Map<string, string>();
+      fetched.forEach((item, index) => {
+        if (item.ok) {
+          sourceIdByUrl.set(item.url, sources[index].id);
+          sourceIdByUrl.set(item.data.url, sources[index].id);
+        }
+      });
+      const clusterPatterns = previewClusters.flatMap((cluster) => {
+        const sourceIds = [...new Set(cluster.sourceUrls.map((url) => sourceIdByUrl.get(url)).filter((id): id is string => Boolean(id)))];
+        if (!sourceIds.length) return [];
+        return [{
+          jenis: "KLUSTER_NARASI" as const,
+          judul: cluster.label,
+          deskripsi: `Cluster awal berdasarkan kemiripan kosakata pada ${sourceIds.length} sumber${cluster.keywords.length ? `; kata kunci: ${cluster.keywords.join(", ")}` : ""}. Ini adalah pengelompokan eksploratif, bukan bukti koordinasi atau kesamaan niat.`,
+          confidence: Math.min(0.95, sourceIds.length / Math.max(1, usable.length)),
+          sumberIds: sourceIds,
+        }];
+      });
+      const polaFinal = [...result.pola.filter((item) => item.jenis !== "KLUSTER_NARASI"), ...clusterPatterns];
       await prisma.$transaction([
         ...result.sumber.map((item) =>
           prisma.radarSumber.updateMany({
@@ -189,7 +226,7 @@ export async function POST(request: Request) {
           }),
         ),
         prisma.radarPola.createMany({
-          data: result.pola.map((item) => ({
+          data: polaFinal.map((item) => ({
             laporanId: laporan.id,
             jenis: item.jenis,
             judul: item.judul,

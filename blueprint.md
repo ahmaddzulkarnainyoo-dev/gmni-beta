@@ -904,6 +904,13 @@ Landing tidak boleh langsung menampilkan form API key, statistik kosong, atau ri
 
 Urutan kerja yang disarankan: **P0 → P1 → P2 → P3 → P4**. Jangan menambah visualisasi baru sebelum kontrak data, bukti, dan perilaku kembali antar-halaman stabil.
 
+#### P0 lanjutan — Konsistensi cluster (2026-12-11)
+
+- Preview cluster menjadi prasyarat mode **Bandingkan Sumber** sebelum analisis dikirim.
+- Cluster yang dipilih dikirim sebagai `previewClusters`, divalidasi ulang di server, dan dipertahankan sebagai pola `KLUSTER_NARASI` pada laporan final.
+- Ringkasan AI menerima konteks cluster awal agar tidak membuat pengelompokan yang bertentangan tanpa penjelasan.
+- Sumber yang gagal dibaca ditampilkan sebelum analisis dilanjutkan.
+
 ## 14. LAMPIRAN
 
 ### 13.1 Istilah Kunci
