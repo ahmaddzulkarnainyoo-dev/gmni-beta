@@ -192,9 +192,15 @@ export async function panggilProviderAi(
   }
 
   const choices = data.choices as
-    | Array<{ message?: { content?: string | Array<{ text?: string }> } }>
+    | Array<{
+        message?: {
+          content?: string | Array<{ text?: string }>;
+          reasoning_content?: string;
+        };
+      }>
     | undefined;
-  const content = choices?.[0]?.message?.content;
+  const message = choices?.[0]?.message;
+  const content = message?.content ?? message?.reasoning_content;
   const text =
     typeof content === "string"
       ? content
@@ -211,7 +217,9 @@ export async function ujiKoneksiAi(
   await panggilProviderAi(provider, model, apiKey, {
     system: "Reply with exactly: OK",
     user: "Connection test. Reply with exactly: OK",
-    maxOutputTokens: 16,
+    // Reasoning models can spend the first tokens on hidden reasoning. Give
+    // the probe enough budget to always emit an assistant message.
+    maxOutputTokens: 128,
   });
 }
 
