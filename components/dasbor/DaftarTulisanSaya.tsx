@@ -16,7 +16,7 @@ type Tulisan = {
 
 const FILTER = ["SEMUA", "DRAFT", "DIAJUKAN", "DIMINTA_REVISI", "TERBIT", "DIARSIPKAN"];
 const namaFilter: Record<string, string> = { SEMUA: "Semua", DRAFT: "Draf", DIAJUKAN: "Menunggu redaksi", DIMINTA_REVISI: "Perlu revisi", TERBIT: "Terbit", DIARSIPKAN: "Arsip" };
-const ALUR_STATUS = ["DRAFT", "DIAJUKAN", "SEDANG_DITINJAU", "DIMINTA_REVISI", "DISETUJUI", "TERBIT"];
+const ALUR_STATUS: StatusArtikel[] = ["DRAFT", "DIAJUKAN", "SEDANG_DITINJAU", "DIMINTA_REVISI", "DISETUJUI", "TERBIT"];
 const PENJELASAN_STATUS: Record<string, string> = {
   DRAFT: "Tulisan masih kamu kerjakan dan belum dikirim ke redaksi.",
   DIAJUKAN: "Tulisan sudah masuk antrean redaksi.",
