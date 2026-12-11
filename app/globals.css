@@ -88,6 +88,24 @@
   }
 }
 
+@keyframes radar-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes radar-pulse { 0%, 100% { transform: scale(.96); opacity: .68; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes radar-drift { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+.radar-intro { position: relative; isolation: isolate; }
+.radar-intro-noise { position: absolute; inset: 0; z-index: -1; opacity: .11; pointer-events: none; background-image: radial-gradient(#f2ebdd 0.6px, transparent 0.6px); background-size: 5px 5px; mask-image: linear-gradient(to bottom, #000, transparent 80%); }
+.radar-mark { display: grid; height: 2.15rem; width: 2.15rem; place-items: center; border: 1px solid #c49a55; border-radius: 999px; color: #c49a55; font-size: .9rem; }
+.radar-funnel { display: grid; place-items: center; }
+.radar-orbit { position: absolute; border: 1px solid rgb(242 235 221 / 18%); border-radius: 999px; }
+.radar-orbit-one { inset: 10%; animation: radar-orbit 26s linear infinite; }
+.radar-orbit-two { inset: 23%; border-style: dashed; border-color: rgb(196 154 85 / 45%); animation: radar-orbit 18s linear infinite reverse; }
+.radar-funnel-core { display: flex; align-items: center; gap: .65rem; border: 1px solid #c49a55; border-radius: 999px; padding: 1.1rem 1.4rem; color: #f2ebdd; font: 500 .65rem/1 ui-monospace, monospace; letter-spacing: .2em; animation: radar-pulse 4s ease-in-out infinite; }
+.radar-funnel-core strong { color: #c49a55; font-size: 1rem; }
+.radar-node { position: absolute; border: 1px solid rgb(242 235 221 / 30%); border-radius: 999px; padding: .55rem .75rem; color: #c6bba8; font: .55rem/1 ui-monospace, monospace; letter-spacing: .16em; animation: radar-drift 5s ease-in-out infinite; }
+.radar-node-a { top: 13%; left: 13%; animation-delay: -.8s; }.radar-node-b { top: 20%; right: 10%; animation-delay: -2s; }.radar-node-c { bottom: 18%; left: 9%; animation-delay: -3.2s; }.radar-node-d { right: 15%; bottom: 11%; animation-delay: -1.4s; }
+.radar-funnel-line { position: absolute; height: 1px; width: 22%; background: linear-gradient(90deg, transparent, #c49a55); transform-origin: left center; opacity: .7; }
+.radar-line-a { top: 30%; left: 28%; transform: rotate(22deg); }.radar-line-b { top: 38%; right: 25%; transform: rotate(156deg); }.radar-line-c { bottom: 29%; left: 25%; transform: rotate(-24deg); }
+@media (prefers-reduced-motion: reduce) { .radar-orbit-one, .radar-orbit-two, .radar-funnel-core, .radar-node { animation: none; } }
+
 /* ============================================================
    Gaya isi artikel (konten-artikel) — dipakai di halaman publik,
    pratinjau editor, dan halaman statis. Diwarisi dari blueprint

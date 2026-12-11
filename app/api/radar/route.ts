@@ -69,13 +69,13 @@ export async function POST(request: Request) {
     topik.length > 160 ||
     (mode !== ModeRadar.BEDAH_BAHASA && mode !== ModeRadar.BANDINGKAN_SUMBER) ||
     (mode === ModeRadar.BEDAH_BAHASA && urls.length !== 1) ||
-    (mode === ModeRadar.BANDINGKAN_SUMBER && (urls.length < 2 || urls.length > 5))
+    (mode === ModeRadar.BANDINGKAN_SUMBER && (urls.length < 2 || urls.length > 10))
   ) {
     return NextResponse.json(
       {
         error: mode === ModeRadar.BEDAH_BAHASA
           ? "Pertanyaan wajib diisi dan Bedah Bahasa memerlukan tepat 1 URL artikel."
-          : "Pilih mode analisis, lalu masukkan 2 sampai 5 URL unik untuk membandingkan sumber.",
+          : "Pilih mode analisis, lalu masukkan 2 sampai 10 URL unik untuk membandingkan sumber.",
       },
       { status: 400 },
     );
