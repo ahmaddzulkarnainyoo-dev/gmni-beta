@@ -1,7 +1,7 @@
 import type { StatusArtikel, VisibilitasPenulis } from "@prisma/client";
 
 /** Label + gaya visual status alur editorial (blueprint 6.1). */
-export const LABEL_STATUS: Record<StatusArtikel, string> = {
+export const LABEL_STATUS: Record<string, string> = {
   DRAFT: "Draf",
   DIAJUKAN: "Diajukan ke Redaksi",
   SEDANG_DITINJAU: "Sedang Ditinjau",
@@ -12,7 +12,7 @@ export const LABEL_STATUS: Record<StatusArtikel, string> = {
   DIARSIPKAN: "Diarsipkan",
 };
 
-export const GAYA_STATUS: Record<StatusArtikel, string> = {
+export const GAYA_STATUS: Record<string, string> = {
   DRAFT: "bg-hitam-100 text-hitam-700",
   DIAJUKAN: "bg-gmnimerah-100 text-gmnimerah-700",
   SEDANG_DITINJAU: "bg-hitam-50 text-hitam-600",
