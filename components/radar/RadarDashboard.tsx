@@ -66,7 +66,7 @@ export function RadarDashboard({
   databaseReady: boolean;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("BEDAH_BAHASA");
+  const [mode, setMode] = useState<Mode>("BANDINGKAN_SUMBER");
   const [topik, setTopik] = useState("");
   const [urlsText, setUrlsText] = useState("");
   const [provider, setProvider] = useState(konfigurasi.provider ?? "OPENROUTER");
@@ -121,8 +121,13 @@ export function RadarDashboard({
       const response = await fetch(`/api/radar/discover?q=${encodeURIComponent(topik.trim())}`);
       const data = await response.json() as { items?: DiscoveredSource[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Sumber belum dapat diambil.");
-      setDiscovered(data.items ?? []);
-      if (!data.items?.length) setMessage("Belum ada sumber yang cocok. Coba perluas kata kunci isu.");
+      const items = data.items ?? [];
+      setDiscovered(items);
+      // Discovery is the default path: the user should not need to copy URLs.
+      // Keep manual sources intact when they already started curating a set.
+      if (items.length && uniqueUrls.length === 0) setUrlsText(items.map((item) => item.url).join("\n"));
+      if (!items.length) setMessage("Belum ada sumber yang cocok. Coba perluas kata kunci isu.");
+      else setMessage(`${items.length} sumber ditemukan dan dipilih. Kamu masih bisa menghapus atau menambah sumber sebelum membuat cluster.`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Sumber belum dapat diambil."); }
     finally { setDiscovering(false); }
   }
@@ -130,7 +135,16 @@ export function RadarDashboard({
   function pakaiSumber(url: string) {
     const next = [...new Set([...uniqueUrls, url])].slice(0, 10);
     setUrlsText(next.join("\n"));
+    setClusters([]);
     setError("");
+  }
+
+  function pakaiSemuaSumber() {
+    const next = [...new Set([...uniqueUrls, ...discovered.map((item) => item.url)])].slice(0, 10);
+    setUrlsText(next.join("\n"));
+    setClusters([]);
+    setError("");
+    setMessage(`${next.length} sumber siap dibaca.`);
   }
 
   if (showIntro) return <RadarIntro onStart={() => setShowIntro(false)} />;
@@ -308,13 +322,13 @@ export function RadarDashboard({
           </label>
           {mode === "BANDINGKAN_SUMBER" && (
             <div className="flex flex-wrap items-center gap-3 border-l-2 border-[#c49a55] bg-kertas-100 px-3 py-3">
-              <button type="button" onClick={cariSumber} disabled={discovering || !topik.trim()} className="min-h-10 rounded-full border border-hitam-900 bg-hitam-900 px-4 text-sm font-semibold text-white hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">{discovering ? "Mencari sumber…" : "Cari 10 sumber"}</button>
-              <span className="max-w-md text-xs leading-5 text-hitam-600">Mengambil metadata publik dari RSS berita untuk kamu pilih. Radar tidak langsung menganggap hasil pencarian relevan.</span>
+              <button type="button" onClick={cariSumber} disabled={discovering || !topik.trim()} className="min-h-10 rounded-full border border-hitam-900 bg-hitam-900 px-4 text-sm font-semibold text-white hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">{discovering ? "Menarik berita…" : "Tarik 10 berita"}</button>
+              <span className="max-w-md text-xs leading-5 text-hitam-600">Tulis isu saja. Radar mengambil kandidat berita publik secara otomatis; kamu tetap memegang kendali untuk memilih sumber.</span>
             </div>
           )}
           {discovered.length > 0 && mode === "BANDINGKAN_SUMBER" && (
             <section aria-label="Hasil pencarian sumber" className="border border-hitam-200 bg-white p-3">
-              <div className="flex items-baseline justify-between gap-3"><h3 className="font-serif text-base font-bold text-hitam-900">Sumber yang ditemukan</h3><span className="font-mono text-[10px] uppercase tracking-wider text-hitam-500">{discovered.length} kandidat</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-serif text-base font-bold text-hitam-900">Berita yang ditemukan</h3><p className="mt-1 text-xs text-hitam-600">Sudah dipilih otomatis sebagai draf sumber. Hapus yang tidak relevan, atau pilih ulang.</p></div><button type="button" onClick={pakaiSemuaSumber} className="rounded-full border border-hitam-300 px-3 py-1.5 text-xs font-semibold text-hitam-800 hover:border-gmnimerah-600 hover:text-gmnimerah-700">Pilih semua ({discovered.length})</button></div>
               <ul className="mt-2 divide-y divide-hitam-100">{discovered.map((item) => <li key={item.url} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-semibold leading-5 text-hitam-900">{item.title}</p><p className="mt-1 truncate font-mono text-[10px] text-hitam-500">{item.source ?? new URL(item.url).hostname}</p></div><button type="button" onClick={() => pakaiSumber(item.url)} disabled={uniqueUrls.includes(item.url) || uniqueUrls.length >= 10} className="shrink-0 rounded-full border border-hitam-300 px-3 py-1.5 text-xs font-semibold text-hitam-800 hover:border-gmnimerah-600 hover:text-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-45">{uniqueUrls.includes(item.url) ? "Dipilih" : "Pilih"}</button></li>)}</ul>
             </section>
           )}
@@ -338,8 +352,8 @@ export function RadarDashboard({
             </section>
           )}
           <label className="block text-sm font-semibold text-hitam-800">
-            {mode === "BEDAH_BAHASA" ? "URL artikel" : "URL artikel (satu per baris)"}
-            <textarea required rows={mode === "BEDAH_BAHASA" ? 3 : 5} value={urlsText} onChange={(event) => setUrlsText(event.target.value)} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={mode === "BEDAH_BAHASA" ? "https://media.id/berita-yang-ingin-dibaca" : "https://media.id/berita-1\nhttps://media.id/berita-2"} />
+            {mode === "BEDAH_BAHASA" ? "URL artikel" : "Sumber terpilih (opsional diedit manual)"}
+            <textarea required={mode === "BEDAH_BAHASA"} rows={mode === "BEDAH_BAHASA" ? 3 : 5} value={urlsText} onChange={(event) => { setUrlsText(event.target.value); setClusters([]); }} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={mode === "BEDAH_BAHASA" ? "https://media.id/berita-yang-ingin-dibaca" : "Sumber akan muncul otomatis setelah kamu menarik berita…"} />
             <span className="mt-1 block font-normal text-hitam-500">
               {mode === "BEDAH_BAHASA" ? `${Math.min(jumlahUrl, 1)}/1 artikel` : `${jumlahUrl}/10 artikel · minimal 2`}
               {" · "}Gunakan halaman web publik yang bisa dibaca tanpa login.

@@ -330,3 +330,7 @@ Landing menjadi sambutan editorial 45–60 detik yang dapat dipahami tanpa menun
 - Reduced-motion tetap utuh, tidak berputar/melompat, dan tetap bisa dianalisis.
 - Tidak ada overflow horizontal, teks terpotong, atau CTA tertutup bottom navigation di mobile.
 
+## 17. Alur discovery tanpa salin-tempel (P1, 2026-12-11)
+
+Mode default workspace adalah **Bandingkan Sumber**. Pengguna cukup menulis isu/pertanyaan lalu menekan `Tarik 10 berita`; Radar mengambil kandidat metadata publik, otomatis mengisi draf sumber, dan tetap memberi kontrol untuk menghapus, memilih ulang, atau mengedit URL secara manual. URL manual dipertahankan sebagai fallback, bukan syarat awal. Cluster harus dibangun dari sumber yang sedang terpilih agar hasil eksplorasi dan analisis akhir tetap konsisten.
+
