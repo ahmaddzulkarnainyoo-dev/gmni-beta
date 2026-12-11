@@ -91,6 +91,8 @@
 @keyframes radar-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes radar-pulse { 0%, 100% { transform: scale(.96); opacity: .68; } 50% { transform: scale(1.04); opacity: 1; } }
 @keyframes radar-drift { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+@keyframes radar-signal { from { transform: rotate(0deg) translateX(8.2rem) rotate(0deg); } to { transform: rotate(360deg) translateX(8.2rem) rotate(-360deg); } }
+@keyframes radar-reveal { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 .radar-intro { position: relative; isolation: isolate; }
 .radar-intro-noise { position: absolute; inset: 0; z-index: -1; opacity: .11; pointer-events: none; background-image: radial-gradient(#f2ebdd 0.6px, transparent 0.6px); background-size: 5px 5px; mask-image: linear-gradient(to bottom, #000, transparent 80%); }
 .radar-mark { display: grid; height: 2.15rem; width: 2.15rem; place-items: center; border: 1px solid #c49a55; border-radius: 999px; color: #c49a55; font-size: .9rem; }
@@ -100,11 +102,18 @@
 .radar-orbit-two { inset: 23%; border-style: dashed; border-color: rgb(196 154 85 / 45%); animation: radar-orbit 18s linear infinite reverse; }
 .radar-funnel-core { display: flex; align-items: center; gap: .65rem; border: 1px solid #c49a55; border-radius: 999px; padding: 1.1rem 1.4rem; color: #f2ebdd; font: 500 .65rem/1 ui-monospace, monospace; letter-spacing: .2em; animation: radar-pulse 4s ease-in-out infinite; }
 .radar-funnel-core strong { color: #c49a55; font-size: 1rem; }
-.radar-node { position: absolute; border: 1px solid rgb(242 235 221 / 30%); border-radius: 999px; padding: .55rem .75rem; color: #c6bba8; font: .55rem/1 ui-monospace, monospace; letter-spacing: .16em; animation: radar-drift 5s ease-in-out infinite; }
-.radar-node-a { top: 13%; left: 13%; animation-delay: -.8s; }.radar-node-b { top: 20%; right: 10%; animation-delay: -2s; }.radar-node-c { bottom: 18%; left: 9%; animation-delay: -3.2s; }.radar-node-d { right: 15%; bottom: 11%; animation-delay: -1.4s; }
+.radar-node { position: absolute; border: 1px solid rgb(242 235 221 / 30%); border-radius: 999px; padding: .55rem .75rem; color: #c6bba8; font: .55rem/1 ui-monospace, monospace; letter-spacing: .12em; animation: radar-drift 5s ease-in-out infinite; transition: opacity .35s ease, transform .5s cubic-bezier(.22,1,.36,1); }
+.radar-node-1 { top: 13%; left: 13%; animation-delay: calc(-.8s + var(--node-delay)); }.radar-node-2 { top: 20%; right: 10%; animation-delay: calc(-2s + var(--node-delay)); }.radar-node-3 { bottom: 18%; left: 9%; animation-delay: calc(-3.2s + var(--node-delay)); }.radar-node-4 { right: 15%; bottom: 11%; animation-delay: calc(-1.4s + var(--node-delay)); }
+.radar-signal { position: absolute; top: 50%; left: 50%; width: .36rem; height: .36rem; margin: -.18rem; border-radius: 999px; background: #7ea9a0; box-shadow: 0 0 0 .28rem rgb(126 169 160 / 12%), 0 0 1rem rgb(126 169 160 / 55%); animation: radar-signal 12s linear infinite; }
 .radar-funnel-line { position: absolute; height: 1px; width: 22%; background: linear-gradient(90deg, transparent, #c49a55); transform-origin: left center; opacity: .7; }
 .radar-line-a { top: 30%; left: 28%; transform: rotate(22deg); }.radar-line-b { top: 38%; right: 25%; transform: rotate(156deg); }.radar-line-c { bottom: 29%; left: 25%; transform: rotate(-24deg); }
-@media (prefers-reduced-motion: reduce) { .radar-orbit-one, .radar-orbit-two, .radar-funnel-core, .radar-node { animation: none; } }
+.radar-reveal { opacity: 0; }.is-entered .radar-reveal { animation: radar-reveal .65s cubic-bezier(.22,1,.36,1) both; }.is-entered .radar-reveal-1 { animation-delay: .05s; }.is-entered .radar-reveal-2 { animation-delay: .16s; }.is-entered .radar-reveal-3 { animation-delay: .25s; }.is-entered .radar-reveal-4 { animation-delay: .38s; }.is-entered .radar-reveal-5 { animation-delay: .52s; }.is-entered .radar-reveal-6 { animation-delay: .64s; }
+.radar-demo-caption { position: absolute; right: 0; bottom: 2rem; left: 0; display: flex; align-items: center; justify-content: center; gap: .75rem; color: #c6bba8; font: .58rem/1 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+.radar-demo-caption button { border: 1px solid rgb(242 235 221 / 24%); border-radius: 999px; padding: .4rem .65rem; color: #f2ebdd; font-size: .55rem; letter-spacing: .12em; text-transform: uppercase; }
+.radar-demo-caption button:hover, .radar-demo-caption button:focus-visible { border-color: #c49a55; color: #c49a55; }
+.radar-demo-progress { position: absolute; right: 22%; bottom: 1rem; left: 22%; height: 1px; overflow: hidden; background: rgb(242 235 221 / 16%); }.radar-demo-progress span { display: block; height: 100%; background: #c49a55; transition: width .6s cubic-bezier(.22,1,.36,1); }
+@media (max-width: 640px) { .radar-funnel { max-width: 22rem; margin-top: -.5rem; }.radar-node { max-width: 7.5rem; padding: .45rem .55rem; font-size: .48rem; }.radar-demo-caption { bottom: 1.7rem; font-size: .48rem; }.radar-demo-progress { bottom: .8rem; } }
+@media (prefers-reduced-motion: reduce) { .radar-orbit-one, .radar-orbit-two, .radar-funnel-core, .radar-node, .radar-signal, .radar-reveal { animation: none !important; transition: none !important; }.radar-reveal, .is-entered .radar-reveal { opacity: 1; transform: none; }.radar-demo-progress span { transition: none; } }
 
 /* ============================================================
    Gaya isi artikel (konten-artikel) — dipakai di halaman publik,
