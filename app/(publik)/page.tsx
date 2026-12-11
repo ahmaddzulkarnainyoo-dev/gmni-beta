@@ -12,9 +12,7 @@ export default async function Beranda() {
   const terbaru = await ambilTerbitTerbaru(9);
   const terpopuler = await ambilTerpopuler(6);
   const unggulan = terbaru[0] ?? null;
-  const lainnya = terbaru.slice(1, 7);
-  const marhaenPinned =
-    terbaru.find((a) => a.kategori.slug === "marhaenisme") ?? null;
+  const railTerbaru = terbaru.slice(1, 6);
   return (
     <>
       <section className="border-b border-hitam-200 bg-kertas-150">
@@ -79,7 +77,7 @@ export default async function Beranda() {
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)] lg:gap-8">
             {unggulan && (
               <KartuArtikel
                 varian="besar"
@@ -90,21 +88,49 @@ export default async function Beranda() {
                 penulis={bylineArtikel(unggulan).nama}
                 gambar={unggulan.gambarUtama}
                 slug={unggulan.slug}
-                className="sm:col-span-2 lg:row-span-2"
+                className="shadow-sm"
               />
             )}
-            {lainnya.map((a) => (
-              <KartuArtikel
-                key={a.id}
-                judul={a.judul}
-                ringkasan={a.ringkasan ?? undefined}
-                kategori={{ nama: a.kategori.nama, slug: a.kategori.slug }}
-                tanggal={fmtTanggal(a.tanggalTerbit)}
-                penulis={bylineArtikel(a).nama}
-                gambar={a.gambarUtama}
-                slug={a.slug}
-              />
-            ))}
+
+            {railTerbaru.length > 0 && (
+              <aside aria-label="Berita terbaru lainnya" className="border-t-2 border-hitam-900 lg:border-t-0">
+                <div className="flex items-center justify-between border-b border-hitam-200 py-3">
+                  <h3 className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-hitam-700">
+                    Berikutnya
+                  </h3>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-hitam-400">
+                    {railTerbaru.length} berita
+                  </span>
+                </div>
+                <ol className="divide-y divide-hitam-200">
+                  {railTerbaru.map((a, index) => (
+                    <li key={a.id}>
+                      <Link
+                        href={`/artikel/${a.slug}`}
+                        className="group grid grid-cols-[2rem_minmax(0,1fr)] gap-3 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gmnimerah-600"
+                      >
+                        <span className="pt-0.5 font-mono text-sm text-gmnimerah-600">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span>
+                          <span className="block font-mono text-[10px] uppercase tracking-wider text-hitam-400">
+                            {a.kategori.nama} <span aria-hidden="true">·</span> {fmtTanggal(a.tanggalTerbit)}
+                          </span>
+                          <span className="mt-1 block font-serif text-lg font-bold leading-snug text-hitam-900 transition-colors group-hover:text-gmnimerah-600">
+                            {a.judul}
+                          </span>
+                          {a.ringkasan && (
+                            <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-hitam-500">
+                              {a.ringkasan}
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </aside>
+            )}
           </div>
         )}
       </section>

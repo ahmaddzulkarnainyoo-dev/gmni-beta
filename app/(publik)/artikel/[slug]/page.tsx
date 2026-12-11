@@ -60,10 +60,18 @@ export default async function HalamanArtikel({
   });
   if (!artikel) notFound();
 
-  // Hitung tayangan pembaca (tidak menghambat render utama).
-  await prisma.artikel
-    .update({ where: { id: artikel.id }, data: { jumlahDilihat: { increment: 1 } } })
-    .catch(() => undefined);
+  // Catat tayangan pembaca; kegagalan pencatatan tidak menghalangi artikel tampil.
+  let jumlahDilihat = artikel.jumlahDilihat;
+  try {
+    const hasilTayangan = await prisma.artikel.update({
+      where: { id: artikel.id },
+      data: { jumlahDilihat: { increment: 1 } },
+      select: { jumlahDilihat: true },
+    });
+    jumlahDilihat = hasilTayangan.jumlahDilihat;
+  } catch {
+    // Tayangan tetap bukan syarat untuk menampilkan artikel.
+  }
 
   const byline = bylineArtikel(artikel);
   const kepala = await headers();
@@ -155,6 +163,9 @@ export default async function HalamanArtikel({
             </span>
           )}
           <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400">{estimasiWaktuBaca(artikel.konten)} menit baca</span>
+          <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400" aria-label={`${jumlahDilihat.toLocaleString("id-ID")} tayangan`}>
+            {jumlahDilihat.toLocaleString("id-ID")} tayangan
+          </span>
         </div>
         {artikel.gambarUtama && (
           <div className="mt-6 mb-8">

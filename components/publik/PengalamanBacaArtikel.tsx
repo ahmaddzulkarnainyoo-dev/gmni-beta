@@ -306,6 +306,7 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
     <div className={kelas}>
       <div className="reader-progress" role="progressbar" aria-label="Progres membaca artikel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres)}>
         <span style={{ width: `${progres}%` }} />
+        <output className="reader-progress-value" aria-live="off">{Math.round(progres)}% dibaca</output>
       </div>
 
       <section className="reader-toolbar" aria-label="Pengaturan membaca">
