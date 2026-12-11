@@ -82,6 +82,7 @@ export function RadarDashboard({
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("SEMUA");
   const [showIntro, setShowIntro] = useState(true);
   const [discovered, setDiscovered] = useState<DiscoveredSource[]>([]);
+  const [sourceFilter, setSourceFilter] = useState("");
   const [discovering, setDiscovering] = useState(false);
   const [clustering, setClustering] = useState(false);
   const [clusters, setClusters] = useState<ClusterPreview[]>([]);
@@ -101,6 +102,11 @@ export function RadarDashboard({
     try { return !new URL(url).protocol.startsWith("http"); } catch { return true; }
   }).length;
   const activeStage = clusters.length > 0 ? 2 : uniqueUrls.length > 0 ? 1 : 0;
+  const discoveredFiltered = discovered.filter((item) => {
+    const needle = sourceFilter.trim().toLowerCase();
+    if (!needle) return true;
+    return `${item.title} ${item.source ?? ""} ${item.url}`.toLowerCase().includes(needle);
+  });
 
   async function susunCluster() {
     if (uniqueUrls.length < 2) { setError("Pilih minimal dua sumber sebelum menyusun cluster."); return; }
@@ -145,6 +151,15 @@ export function RadarDashboard({
     setClusters([]);
     setError("");
     setMessage(`${next.length} sumber siap dibaca.`);
+  }
+
+  function toggleSumber(url: string) {
+    if (uniqueUrls.includes(url)) {
+      setUrlsText(uniqueUrls.filter((item) => item !== url).join("\n"));
+      setClusters([]);
+      return;
+    }
+    pakaiSumber(url);
   }
 
   if (showIntro) return <RadarIntro onStart={() => setShowIntro(false)} />;
@@ -328,8 +343,8 @@ export function RadarDashboard({
           )}
           {discovered.length > 0 && mode === "BANDINGKAN_SUMBER" && (
             <section aria-label="Hasil pencarian sumber" className="border border-hitam-200 bg-white p-3">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-serif text-base font-bold text-hitam-900">Berita yang ditemukan</h3><p className="mt-1 text-xs text-hitam-600">Sudah dipilih otomatis sebagai draf sumber. Hapus yang tidak relevan, atau pilih ulang.</p></div><button type="button" onClick={pakaiSemuaSumber} className="rounded-full border border-hitam-300 px-3 py-1.5 text-xs font-semibold text-hitam-800 hover:border-gmnimerah-600 hover:text-gmnimerah-700">Pilih semua ({discovered.length})</button></div>
-              <ul className="mt-2 divide-y divide-hitam-100">{discovered.map((item) => <li key={item.url} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-semibold leading-5 text-hitam-900">{item.title}</p><p className="mt-1 truncate font-mono text-[10px] text-hitam-500">{item.source ?? new URL(item.url).hostname}</p></div><button type="button" onClick={() => pakaiSumber(item.url)} disabled={uniqueUrls.includes(item.url) || uniqueUrls.length >= 10} className="shrink-0 rounded-full border border-hitam-300 px-3 py-1.5 text-xs font-semibold text-hitam-800 hover:border-gmnimerah-600 hover:text-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-45">{uniqueUrls.includes(item.url) ? "Dipilih" : "Pilih"}</button></li>)}</ul>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><label className="min-w-[12rem] flex-1"><span className="sr-only">Filter media atau judul</span><input value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="min-h-9 w-full border border-hitam-200 px-3 text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder="Filter media atau judul…" /></label><span className="font-mono text-[10px] uppercase tracking-wider text-hitam-500">{discoveredFiltered.length}/{discovered.length} tampil</span></div>
+              <ul className="mt-2 divide-y divide-hitam-100">{discoveredFiltered.map((item) => <li key={item.url} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-semibold leading-5 text-hitam-900">{item.title}</p><p className="mt-1 truncate font-mono text-[10px] text-hitam-500">{item.source ?? new URL(item.url).hostname}</p></div><button type="button" onClick={() => toggleSumber(item.url)} disabled={!uniqueUrls.includes(item.url) && uniqueUrls.length >= 10} className="shrink-0 rounded-full border border-hitam-300 px-3 py-1.5 text-xs font-semibold text-hitam-800 hover:border-gmnimerah-600 hover:text-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-45">{uniqueUrls.includes(item.url) ? "Hapus" : "Pilih"}</button></li>)}</ul>
             </section>
           )}
           {mode === "BANDINGKAN_SUMBER" && uniqueUrls.length >= 2 && (

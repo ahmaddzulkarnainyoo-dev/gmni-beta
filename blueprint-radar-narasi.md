@@ -334,3 +334,5 @@ Landing menjadi sambutan editorial 45–60 detik yang dapat dipahami tanpa menun
 
 Mode default workspace adalah **Bandingkan Sumber**. Pengguna cukup menulis isu/pertanyaan lalu menekan `Tarik 10 berita`; Radar mengambil kandidat metadata publik, otomatis mengisi draf sumber, dan tetap memberi kontrol untuk menghapus, memilih ulang, atau mengedit URL secara manual. URL manual dipertahankan sebagai fallback, bukan syarat awal. Cluster harus dibangun dari sumber yang sedang terpilih agar hasil eksplorasi dan analisis akhir tetap konsisten.
 
+P1 menambahkan filter judul/media pada kandidat, toggle pilih/hapus per sumber, dan retry dengan query yang sama. Filter hanya memengaruhi tampilan kandidat; sumber yang sudah dipilih tetap dapat ditinjau melalui editor URL dan tidak boleh mengubah isi berita secara diam-diam.
+
