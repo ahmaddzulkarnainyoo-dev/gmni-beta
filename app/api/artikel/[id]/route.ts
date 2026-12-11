@@ -246,6 +246,18 @@ export async function PATCH(
         });
       }
     }
+    if (bermintaSubmit) {
+      await tx.auditLog.create({
+        data: {
+          aktorId: user.id,
+          aksi: "artikel.ajukan",
+          entitasTipe: "Artikel",
+          entitasId: id,
+          dataSebelum: { status: artikel.status },
+          dataSesudah: { status: "DIAJUKAN" },
+        },
+      });
+    }
     return diperbarui;
   });
 

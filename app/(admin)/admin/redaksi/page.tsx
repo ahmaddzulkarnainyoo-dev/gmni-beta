@@ -38,6 +38,36 @@ export default async function HalamanAntrianRedaksi() {
     [[], true] as const,
   );
 
+  const logPengajuanUlang = daftar.length
+    ? await amanAsync(
+        () =>
+          prisma.auditLog.findMany({
+            where: {
+              aksi: "artikel.ajukan_ulang",
+              entitasTipe: "Artikel",
+              entitasId: { in: daftar.map((artikel) => artikel.id) },
+            },
+            orderBy: { tanggal: "desc" },
+            select: { entitasId: true, tanggal: true },
+          }),
+        [],
+      )
+    : [];
+  const tanggalPengajuanUlang = new Map<string, Date>();
+  for (const log of logPengajuanUlang) {
+    if (!log.entitasId) continue;
+    const sebelumnya = tanggalPengajuanUlang.get(log.entitasId);
+    if (!sebelumnya || log.tanggal > sebelumnya) tanggalPengajuanUlang.set(log.entitasId, log.tanggal);
+  }
+  const idPernahDiajukanUlang = new Set(
+    daftar
+      .filter((artikel) => {
+        const tanggalUlang = tanggalPengajuanUlang.get(artikel.id);
+        return Boolean(tanggalUlang && artikel.tanggalDiajukan && tanggalUlang >= artikel.tanggalDiajukan);
+      })
+      .map((artikel) => artikel.id),
+  );
+
   return (
     <div className="mx-auto max-w-5xl">
       <div className="border-b-2 border-hitam-900 pb-3">
@@ -56,6 +86,7 @@ export default async function HalamanAntrianRedaksi() {
           judul: a.judul,
           slug: a.slug,
           status: a.status,
+          diajukanUlang: idPernahDiajukanUlang.has(a.id),
           ringkasan: a.ringkasan,
           kategori: a.kategori.nama,
           penulis: a.penulis.namaLengkap,

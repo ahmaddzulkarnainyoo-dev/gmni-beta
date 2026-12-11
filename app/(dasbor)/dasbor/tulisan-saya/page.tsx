@@ -132,6 +132,11 @@ export default async function HalamanTulisanSaya() {
                         {a.catatanRevisi}
                       </p>
                     )}
+                  {a.status === "TERBIT" && (
+                    <p className="mt-2 text-xs text-hitam-500">
+                      Tulisan terbit belum bisa diedit dari dasbor. Hubungi redaksi untuk mengajukan perubahan.
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   {bisaDiajukan(a.status) && (
@@ -147,12 +152,6 @@ export default async function HalamanTulisanSaya() {
                   )}
                   {bisaDiajukanUlang(a.status) && (
                     <>
-                      <Link
-                        href={`/dasbor/tulis?id=${a.id}`}
-                        className="border-2 border-hitam-900 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white"
-                      >
-                        Edit
-                      </Link>
                       <TombolAjukan id={a.id} mode="AJUKAN_ULANG" />
                     </>
                   )}

@@ -71,6 +71,7 @@ export default async function HalamanTulis({
         tagIds: string[];
       }
     | null = null;
+  let gagalMemuatArtikelEdit = false;
 
   if (id) {
     const draf = await amanAsync(
@@ -99,7 +100,28 @@ export default async function HalamanTulis({
         catatanRevisi: draf.catatanRevisi,
         tagIds: draf.tags.map((t) => t.tagId),
       };
+    } else {
+      gagalMemuatArtikelEdit = true;
     }
+  }
+
+  if (gagalMemuatArtikelEdit) {
+    return (
+      <div className="mx-auto max-w-4xl border-2 border-gmnimerah-500 bg-gmnimerah-50 p-5">
+        <h1 className="font-serif text-xl font-bold text-gmnimerah-900">
+          Tulisan tidak bisa diedit dari sini
+        </h1>
+        <p className="mt-2 text-sm text-gmnimerah-800">
+          Tautan mungkin sudah kedaluwarsa, tulisan bukan milik akun ini, atau statusnya sudah berada di luar draf/revisi. Tidak ada tulisan baru yang dibuat.
+        </p>
+        <a
+          href="/dasbor/tulisan-saya"
+          className="mt-4 inline-block border-2 border-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white"
+        >
+          Kembali ke Tulisan Saya
+        </a>
+      </div>
+    );
   }
 
   return (

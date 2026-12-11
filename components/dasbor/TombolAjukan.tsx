@@ -12,6 +12,7 @@ export function TombolAjukan({ id, mode = "AJUKAN" }: { id: string; mode?: "AJUK
   const router = useRouter();
   const [memuat, setMemuat] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
+  const [sukses, setSukses] = useState<string | null>(null);
 
   const labelMuat = mode === "AJUKAN_ULANG" ? "Mengajukan ulang..." : "Mengajukan...";
   const label = mode === "AJUKAN_ULANG" ? "Ajukan Ulang ke Redaksi" : "Ajukan ke Redaksi";
@@ -19,6 +20,7 @@ export function TombolAjukan({ id, mode = "AJUKAN" }: { id: string; mode?: "AJUK
   async function ajukan() {
     setMemuat(true);
     setEror(null);
+    setSukses(null);
     try {
       const res = await fetch(`/api/artikel/${id}`, {
         method: "PATCH",
@@ -28,11 +30,20 @@ export function TombolAjukan({ id, mode = "AJUKAN" }: { id: string; mode?: "AJUK
             ? JSON.stringify({ aksiPenulis: "AJUKAN_ULANG" })
             : JSON.stringify({ ajukan: true }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; ok?: boolean };
       if (!res.ok) {
         setEror(data.error ?? "Gagal mengajukan artikel.");
         return;
       }
+      if (!data.ok) {
+        setEror(data.error ?? "Server belum mengonfirmasi pengajuan.");
+        return;
+      }
+      setSukses(
+        mode === "AJUKAN_ULANG"
+          ? "Pengajuan ulang terkirim. Redaksi akan melihatnya di Antrian Redaksi sebagai pengajuan ulang."
+          : "Pengajuan terkirim ke redaksi.",
+      );
       router.refresh();
     } catch {
       setEror("Tidak dapat menghubungi server.");
@@ -53,6 +64,7 @@ export function TombolAjukan({ id, mode = "AJUKAN" }: { id: string; mode?: "AJUK
         {memuat ? labelMuat : label}
       </button>
       {eror && <span className="text-xs font-semibold text-gmnimerah-700">{eror}</span>}
+      {sukses && <span role="status" className="max-w-xs text-xs font-semibold text-emerald-800">{sukses}</span>}
     </span>
   );
 }

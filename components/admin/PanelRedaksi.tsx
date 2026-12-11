@@ -10,6 +10,7 @@ type BarisAntrian = {
   judul: string;
   slug: string;
   status: string;
+  diajukanUlang: boolean;
   ringkasan: string | null;
   kategori: string;
   penulis: string;
@@ -107,7 +108,11 @@ export function PanelRedaksi({
                           : "border border-hitam-900 text-hitam-700"
                       }`}
                     >
-                      {a.status === "DIAJUKAN" ? "Masuk" : "Ditinjau"}
+                      {a.diajukanUlang
+                        ? "Diajukan ulang"
+                        : a.status === "DIAJUKAN"
+                          ? "Masuk"
+                          : "Ditinjau"}
                     </span>
                     <span className="font-mono text-[10px] uppercase tracking-widest text-hitam-400">
                       {a.kategori} · {a.tanggal}

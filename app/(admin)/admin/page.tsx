@@ -69,6 +69,35 @@ export default async function HalamanRingkasanAdmin() {
   );
 
   const [totalKader, totalArtikel, totalMenunggu, perluModerasi, rincianStatus] = statistik;
+  const logPengajuanUlang = antrian.length
+    ? await amanAsync(
+        () =>
+          prisma.auditLog.findMany({
+            where: {
+              aksi: "artikel.ajukan_ulang",
+              entitasTipe: "Artikel",
+              entitasId: { in: antrian.map((artikel) => artikel.id) },
+            },
+            orderBy: { tanggal: "desc" },
+            select: { entitasId: true, tanggal: true },
+          }),
+        [],
+      )
+    : [];
+  const tanggalPengajuanUlang = new Map<string, Date>();
+  for (const log of logPengajuanUlang) {
+    if (!log.entitasId) continue;
+    const sebelumnya = tanggalPengajuanUlang.get(log.entitasId);
+    if (!sebelumnya || log.tanggal > sebelumnya) tanggalPengajuanUlang.set(log.entitasId, log.tanggal);
+  }
+  const idPernahDiajukanUlang = new Set(
+    antrian
+      .filter((artikel) => {
+        const tanggalUlang = tanggalPengajuanUlang.get(artikel.id);
+        return Boolean(tanggalUlang && artikel.tanggalDiajukan && tanggalUlang >= artikel.tanggalDiajukan);
+      })
+      .map((artikel) => artikel.id),
+  );
 
   const kartu = [
     {
@@ -175,7 +204,11 @@ export default async function HalamanRingkasanAdmin() {
                     </Link>
                   </p>
                   <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-hitam-500">
-                    {a.status === "DIAJUKAN" ? "Diajukan" : "Sedang Ditinjau"} ·{" "}
+                    {idPernahDiajukanUlang.has(a.id)
+                      ? "Diajukan ulang"
+                      : a.status === "DIAJUKAN"
+                        ? "Diajukan"
+                        : "Sedang Ditinjau"} ·{" "}
                     {a.penulis.namaLengkap}
                     {a.tanggalDiajukan &&
                       ` · ${a.tanggalDiajukan.toLocaleDateString("id-ID", {
