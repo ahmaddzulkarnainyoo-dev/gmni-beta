@@ -47,7 +47,7 @@ type Laporan = {
   chatSesi: Pesan[];
 };
 
-const COMPARISON_VIEWS = ["Ringkasan", "Pola", "Linimasa", "Sumber", "Kajian"];
+const COMPARISON_VIEWS = ["Ringkasan", "Peta", "Pola", "Linimasa", "Sumber", "Kajian"];
 const LANGUAGE_VIEWS = ["Ringkasan", "Bedah bahasa", "Langkah verifikasi", "Sumber"];
 const LABEL_CATATAN: Record<string, string> = {
   DIKSI_EVALUATIF: "Diksi evaluatif",
@@ -229,6 +229,25 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
                 ? "Catatan bahasa menunjukkan cara teks dapat membingkai isu, bukan bukti niat penulis atau vonis bahwa artikel maupun media adalah propaganda. Baca kutipan dan pembacaan alternatif sebelum menarik kesimpulan."
                 : "Hasil ini menunjukkan perbedaan penekanan pada artikel yang dianalisis, bukan penegasan kebenaran berita atau vonis terhadap media. Verifikasi manual tetap diperlukan."}
             </p>
+          </div>
+        )}
+
+        {view === "Peta" && (
+          <div className="space-y-5">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gmnimerah-700">Peta narasi</p>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-hitam-900">Bagaimana sumber bertemu dalam pola</h2>
+              <p className="mt-2 text-sm leading-6 text-hitam-600">Lebar bar menunjukkan jumlah sumber yang terhubung ke pola. Ini peta eksplorasi, bukan skor kebenaran atau bukti koordinasi.</p>
+            </div>
+            {laporan.pola.length === 0 ? <p className="border border-hitam-200 bg-white p-5 text-sm text-hitam-600">Belum ada pola yang dapat dipetakan.</p> : (
+              <div className="grid gap-3 md:grid-cols-2" aria-label="Peta cakupan pola narasi">
+                {laporan.pola.map((pattern) => {
+                  const coverage = pattern.sumberIds.length;
+                  const width = Math.max(10, Math.round((coverage / Math.max(1, sumberBerhasil.length)) * 100));
+                  return <article key={pattern.id} className="border border-hitam-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><h3 className="font-serif text-lg font-bold text-hitam-900">{pattern.judul}</h3><span className="shrink-0 rounded-full bg-kertas-100 px-2 py-1 font-mono text-[9px] uppercase tracking-wide text-hitam-600">{coverage}/{sumberBerhasil.length} sumber</span></div><p className="mt-2 text-sm leading-6 text-hitam-700">{pattern.deskripsi}</p><div className="mt-3 h-2 overflow-hidden rounded-full bg-hitam-100" role="img" aria-label={`${coverage} dari ${sumberBerhasil.length} sumber terhubung`}><div className="h-full rounded-full bg-gmnimerah-600" style={{ width: `${Math.min(100, width)}%` }} /></div><div className="mt-3 flex flex-wrap gap-2">{pattern.sumberIds.map((sourceId) => { const source = idSumber.get(sourceId); return source ? <a key={sourceId} href={source.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded-full border border-hitam-200 px-2 py-1 text-[11px] text-gmnimerah-700 underline-offset-2 hover:underline">{source.judul || source.url}</a> : null; })}</div></article>;
+                })}
+              </div>
+            )}
           </div>
         )}
 
