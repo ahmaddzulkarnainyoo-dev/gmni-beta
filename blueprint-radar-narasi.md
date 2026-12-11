@@ -267,3 +267,66 @@ Fitur dianggap siap bila:
 
 Perubahan fitur Radar harus memperbarui dokumen ini lebih dulu atau bersamaan dengan implementasi. Jika perilaku UI, kontrak API, metode cluster, atau struktur bukti berubah, tambahkan catatan versi dan kriteria penerimaan baru.
 
+## 16. Blueprint motion & visual landing (pra-P1, 2026-12-11)
+
+### Temuan audit tampilan saat ini
+
+- Fondasi charcoal hangat, ivory, dan brass/gold sudah cocok untuk nuansa ruang kajian.
+- Hero mobile masih menampilkan judul, deskripsi, CTA, dan funnel sekaligus; belum ada urutan perhatian.
+- Orbit memberi atmosfer, tetapi belum menjelaskan alur **isu → sumber → cluster → bukti**.
+- Node isu masih berupa drift/dekorasi, belum menjadi transformasi data yang bisa dibaca.
+- Belum ada reveal berbasis scroll yang memperkenalkan metode secara bertahap.
+- Gold perlu dijadikan aksen bermakna (aktif, konektor, CTA), bukan warna semua elemen.
+
+### Arah pengalaman
+
+Landing menjadi sambutan editorial 45–60 detik yang dapat dipahami tanpa menunggu animasi. Motion menjelaskan perubahan skala analisis, bukan dekorasi; setiap animasi memiliki fallback teks dan bisa dilewati.
+
+1. **Enter (0–1,2 detik):** mark Radar menggambar lingkaran tipis, lalu kicker dan judul muncul split-line fade-up; CTA muncul terakhir.
+2. **Idle hero:** orbit utama 28–36 detik, orbit sekunder 22–28 detik, satu titik sinyal mengikuti jalur; tidak ada infinite bounce pada teks.
+3. **Scroll reveal:** label, judul, dan copy muncul stagger 60–90 ms; progress rail `01–04` menandai tahap terlihat.
+4. **Isu → sumber:** seed isu berputar mengelilingi core, lalu memecah menjadi 10 kartu berita dari jalur berbeda.
+5. **Sumber → cluster:** kartu mengalir ke orbit lalu mengelompok menjadi 3–5 pulau narasi berlabel dan jumlah sumber.
+6. **Cluster → bukti:** satu pulau dipersempit menjadi kutipan, aktor, dan timeline; koneksi digambar bertahap.
+7. **CTA transition:** `Mulai analisis` memberi line/ink wipe 350–450 ms lalu membuka workspace tanpa mengunci input.
+
+### Spesifikasi komposisi dan warna
+
+- Base `#11100F`, surface `#191715`, ivory `#F2EBDD`, muted `#C6BBA8`, brass `#C49A55`.
+- Aksen sinyal terbatas: teal desaturasi `#7EA9A0` untuk data/netral dan terracotta `#B96E5D` untuk peringatan; gold bukan indikator risiko.
+- Kontras teks utama minimal WCAG AA; teks kecil tidak boleh menjadi satu-satunya pembawa makna.
+- Desktop: hero dua kolom, funnel 45–52% lebar. Mobile: satu kolom; funnel dipadatkan setelah CTA.
+- Gunakan ruang kosong editorial, garis 1 px, dan noise rendah; hindari blur/glass berat.
+
+### Motion tokens
+
+- `easeEditorial`: `cubic-bezier(.22,1,.36,1)` untuk reveal.
+- `easeData`: `cubic-bezier(.65,0,.35,1)` untuk aliran node/kartu.
+- Reveal 420–700 ms; micro feedback 160–240 ms; wipe maksimal 450 ms.
+- Auto-advance demo 5 detik per state; pause saat hover/focus/touch; kontrol `Jeda` selalu tersedia.
+- Loop hanya untuk orbit/sinyal dan memakai `transform`/`opacity`, bukan layout.
+
+### Aksesibilitas dan performa
+
+- Hormati `prefers-reduced-motion`: ganti orbit, parallax, rotasi, dan perpindahan sumbu dengan fade/instant state.
+- Sediakan kontrol `Putar demo`/`Jeda demo`; animasi otomatis bukan satu-satunya cara membaca metode.
+- Semua node visual memiliki teks/aria-label; jangan gunakan warna saja untuk cluster.
+- Lazy-load visual berat; target LCP < 2,5 detik pada mobile 4G dan tanpa horizontal overflow pada 320–430 px.
+- Uji keyboard, fokus CTA/tahap/pause, dan sentuh tanpa gesture khusus.
+
+### Rencana implementasi sebelum P1
+
+1. **P0.1 — Motion foundation:** token durasi/easing, reduced-motion, `isPaused`, dan `RevealOnScroll` berbasis IntersectionObserver.
+2. **P0.2 — Hero choreography:** enter sequence, sinyal orbit, CTA transition, dan fallback static.
+3. **P0.3 — Funnel demo:** state machine `issue → sources → clusters → evidence`, interval 5 detik yang dapat dijeda; data demo deterministik.
+4. **P0.4 — Responsive polish:** breakpoint mobile/desktop, safe-area bottom nav, headline, dan uji 320/375/768/1280 px.
+5. **P0.5 — QA motion:** reduced motion, keyboard, screen reader, FPS/performance, dan screenshot before/after.
+
+### Acceptance criteria motion
+
+- Dalam 1,2 detik pertama pengguna tahu nama fitur, manfaat, dan CTA tanpa menunggu loop.
+- Scroll memperlihatkan empat tahap berurutan; tiap tahap punya perubahan visual yang dapat dijelaskan satu kalimat.
+- Demo berhenti saat dijeda/fokus dan tidak mengubah data analisis nyata.
+- Reduced-motion tetap utuh, tidak berputar/melompat, dan tetap bisa dianalisis.
+- Tidak ada overflow horizontal, teks terpotong, atau CTA tertutup bottom navigation di mobile.
+
