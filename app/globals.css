@@ -617,6 +617,49 @@
     display: none;
   }
 
+  @keyframes editor-appear {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .editor-preview-enter {
+    animation: editor-appear 180ms ease-out both;
+  }
+
+  .editor-image-preview figure {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .editor-image-preview img {
+    max-height: 12rem;
+    object-fit: cover;
+    border-width: 1px !important;
+  }
+
+  .editor-visual {
+    max-width: none;
+  }
+
+  .editor-visual:empty::before {
+    content: "Mulai menulis di sini…";
+    color: var(--color-hitam-300);
+    pointer-events: none;
+  }
+
+  .editor-visual img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .editor-visual figure {
+    margin: 1.25rem 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .editor-preview-enter { animation: none; }
+  }
+
   @media (max-width: 767px) {
     .reader-settings-row,
     .reader-audio-row {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 import { mdKeHtml } from "@/lib/markdown";
+import { urlGambarValid } from "@/lib/image-url";
 import type { StatusArtikel, VisibilitasPenulis } from "@prisma/client";
 
 const PILIHAN_VISIBILITAS: VisibilitasPenulis[] = ["ASLI", "SAMARAN", "REDAKSI"];
@@ -205,6 +206,13 @@ export async function PATCH(
   }
 
   const data: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(body, "gambarUtama")) {
+    const gambar = typeof body.gambarUtama === "string" ? body.gambarUtama.trim().slice(0, 2000) : "";
+    if (gambar && !urlGambarValid(gambar)) {
+      return NextResponse.json({ error: "URL gambar utama tidak valid." }, { status: 400 });
+    }
+    data.gambarUtama = gambar || null;
+  }
   if (judul) data.judul = judul;
   if (konten) {
     try {

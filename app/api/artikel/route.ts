@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 import { slugArtikelUnik } from "@/lib/slug";
 import { mdKeHtml } from "@/lib/markdown";
+import { urlGambarValid } from "@/lib/image-url";
 import type { VisibilitasPenulis } from "@prisma/client";
 
 const PILIHAN_VISIBILITAS: VisibilitasPenulis[] = ["ASLI", "SAMARAN", "REDAKSI"];
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       judul?: string;
       ringkasan?: string;
       konten?: string;
+      gambarUtama?: string | null;
       kategoriId?: string;
       tagIds?: string[];
       visibilitasPenulis?: VisibilitasPenulis;
@@ -41,6 +43,10 @@ export async function POST(request: Request) {
 
     const judul = body.judul?.trim();
     const konten = body.konten?.trim();
+    const gambarUtama = typeof body.gambarUtama === "string" ? body.gambarUtama.trim().slice(0, 2000) : "";
+    if (gambarUtama && !urlGambarValid(gambarUtama)) {
+      return NextResponse.json({ error: "URL gambar utama tidak valid." }, { status: 400 });
+    }
     const kategoriId = typeof body.kategoriId === "string" ? body.kategoriId.trim() : "";
     const visibilitas: VisibilitasPenulis | undefined = PILIHAN_VISIBILITAS.includes(
       body.visibilitasPenulis as VisibilitasPenulis,
@@ -89,6 +95,7 @@ export async function POST(request: Request) {
         slug,
         ringkasan: body.ringkasan?.trim() || null,
         konten: kontenHtml,
+        gambarUtama: gambarUtama || null,
         kategoriId,
         penulisId: user.id,
         visibilitasPenulis: visibilitas,

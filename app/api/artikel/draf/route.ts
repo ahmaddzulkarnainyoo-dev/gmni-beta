@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSessionUser } from "@/lib/session";
 import { mdKeHtml } from "@/lib/markdown";
+import { urlGambarValid } from "@/lib/image-url";
 import type { VisibilitasPenulis } from "@prisma/client";
 
 const VISIBILITAS: VisibilitasPenulis[] = ["ASLI", "SAMARAN", "REDAKSI"];
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
       judul?: string;
       ringkasan?: string;
       konten?: string;
+      gambarUtama?: string | null;
       kategoriId?: string;
       tagIds?: string[];
       visibilitasPenulis?: VisibilitasPenulis;
@@ -29,6 +31,8 @@ export async function POST(request: Request) {
     };
     const judul = body.judul?.trim() || "Draf tanpa judul";
     const konten = body.konten?.trim() ?? "";
+    const gambarUtama = typeof body.gambarUtama === "string" ? body.gambarUtama.trim().slice(0, 2000) : body.gambarUtama === null ? null : undefined;
+    if (gambarUtama && !urlGambarValid(gambarUtama)) return NextResponse.json({ error: "URL gambar utama tidak valid." }, { status: 400 });
     const kategoriId = body.kategoriId?.trim() ?? "";
     if (!kategoriId) return NextResponse.json({ error: "Kategori wajib dipilih sebelum autosave server." }, { status: 400 });
     if (!await prisma.kategori.findUnique({ where: { id: kategoriId }, select: { id: true } })) return NextResponse.json({ error: "Kategori tidak ditemukan." }, { status: 400 });
@@ -40,6 +44,7 @@ export async function POST(request: Request) {
       judul,
       ringkasan: body.ringkasan?.trim() || null,
       konten: htmlAman(konten),
+      ...(gambarUtama !== undefined ? { gambarUtama } : {}),
       kategoriId,
       visibilitasPenulis: visibilitas,
       namaTampilanKustom: visibilitas === "SAMARAN" ? body.namaTampilanKustom!.trim() : null,
