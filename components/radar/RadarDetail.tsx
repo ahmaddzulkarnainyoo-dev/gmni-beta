@@ -141,8 +141,8 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
     .map((item) => item.replace(/^\s*[-*]\s*/, "").trim())
     .filter(Boolean);
 
-  async function salinLaporan() {
-    const teks = [
+  function teksLaporan() {
+    return [
       `${isBedahBahasa ? "Bedah Bahasa & Framing" : "Radar Narasi"}: ${laporan.topik}`,
       `Dibuat: ${formatTanggal(laporan.createdAt)}`,
       "",
@@ -169,7 +169,22 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
       "",
       "Catatan: temuan bahasa bukan bukti niat atau vonis propaganda. Verifikasi tetap diperlukan.",
     ].join("\n");
+  }
+
+  async function salinLaporan() {
+    const teks = teksLaporan();
     await salin(teks);
+  }
+
+  function unduhLaporan() {
+    const isi = `# ${isBedahBahasa ? "Bedah Bahasa & Framing" : "Radar Narasi"}: ${laporan.topik}\n\n${teksLaporan()}\n\n## Sumber\n${laporan.sumber.map((source) => `- [${source.judul || source.url}](${source.url}) — ${source.status}`).join("\n")}`;
+    const blob = new Blob([isi], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `radar-narasi-${laporan.id.slice(0, 8)}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -182,7 +197,7 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
               {isBedahBahasa ? "Bedah Bahasa & Framing" : "Bandingkan Sumber"} · {formatTanggal(laporan.createdAt)}
             </p>
             <h1 className="mt-2 max-w-3xl font-serif text-3xl font-bold leading-tight text-hitam-900 sm:text-4xl">{laporan.topik}</h1>
-            <button type="button" onClick={salinLaporan} className="mt-3 min-h-10 border border-hitam-900 px-3 text-sm font-semibold text-hitam-900 hover:bg-kertas-100">{copied ? "Tersalin" : "Salin laporan"}</button>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={salinLaporan} className="min-h-10 border border-hitam-900 px-3 text-sm font-semibold text-hitam-900 hover:bg-kertas-100">{copied ? "Tersalin" : "Salin laporan"}</button><button type="button" onClick={unduhLaporan} className="min-h-10 border border-hitam-300 px-3 text-sm font-semibold text-hitam-800 hover:border-hitam-900 hover:bg-kertas-100">Unduh Markdown</button></div>
           </div>
           <button type="button" disabled={deleting} onClick={hapusLaporan} className="min-h-10 border border-gmnimerah-600 px-3 text-sm font-semibold text-gmnimerah-700 hover:bg-gmnimerah-50 disabled:opacity-50">{deleting ? "Menghapus…" : "Hapus laporan"}</button>
         </div>

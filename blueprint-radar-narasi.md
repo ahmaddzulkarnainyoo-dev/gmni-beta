@@ -336,3 +336,7 @@ Mode default workspace adalah **Bandingkan Sumber**. Pengguna cukup menulis isu/
 
 P1 menambahkan filter judul/media pada kandidat, toggle pilih/hapus per sumber, dan retry dengan query yang sama. Filter hanya memengaruhi tampilan kandidat; sumber yang sudah dipilih tetap dapat ditinjau melalui editor URL dan tidak boleh mengubah isi berita secara diam-diam.
 
+## 18. Bukti dan ekspor kajian (P3, 2026-12-11)
+
+Halaman hasil menyediakan salin laporan dan unduh Markdown. Ekspor memuat topik, waktu analisis, ringkasan, pola/catatan bahasa, langkah verifikasi, disclaimer metodologis, serta daftar URL dan status sumber. Ekspor adalah snapshot hasil saat itu; tidak mengklaim validasi fakta otomatis.
+
