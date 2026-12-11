@@ -42,6 +42,8 @@ export function DaftarPercakapan({
   onMulaiBaru,
   tersembunyiMobile,
   eror,
+  memuat = false,
+  onCobaLagi,
 }: {
   room: RoomItem[];
   aktifId: string | null;
@@ -51,6 +53,9 @@ export function DaftarPercakapan({
   tersembunyiMobile: boolean;
   /** Pesan kegagalan koneksi layanan pesan (null = tidak ada error). */
   eror?: string | null;
+  /** Pemuatan daftar pertama saat prefetch server belum tersedia. */
+  memuat?: boolean;
+  onCobaLagi?: () => void;
 }) {
   const [cari, setCari] = useState("");
   const [hasil, setHasil] = useState<KaderItem[]>([]);
@@ -139,16 +144,28 @@ export function DaftarPercakapan({
       </div>
 
       {eror && (
-        <p
-          role="alert"
-          className="border-b-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2 text-xs font-semibold text-gmnimerah-700"
-        >
-          {eror}
-        </p>
+        <div className="border-b-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2">
+          <p role="alert" className="text-xs font-semibold text-gmnimerah-700">
+            {eror}
+          </p>
+          {onCobaLagi && (
+            <button
+              type="button"
+              onClick={onCobaLagi}
+              className="mt-2 border border-hitam-900 bg-white px-2 py-1 text-xs font-bold text-hitam-900 hover:bg-hitam-900 hover:text-white"
+            >
+              Coba lagi
+            </button>
+          )}
+        </div>
       )}
 
       <ul className="max-h-[60vh] flex-1 divide-y divide-hitam-100 overflow-y-auto md:max-h-none">
-        {room.length === 0 ? (
+        {memuat ? (
+          <li className="p-5 text-center text-sm text-hitam-400" role="status">
+            Memuat percakapan...
+          </li>
+        ) : room.length === 0 ? (
           <li className="p-5 text-center text-sm text-hitam-400">
             Belum ada percakapan. Cari kader di atas untuk mulai mengobrol.
           </li>

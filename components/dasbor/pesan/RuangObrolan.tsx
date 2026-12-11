@@ -38,7 +38,7 @@ type Lawan = {
   burnAfterRead?: boolean;
 };
 
-type RoomItem = {
+export type RoomItem = {
   id: string;
   pesanTerakhirAt: string | null;
   lawan: Lawan | null;
@@ -114,6 +114,7 @@ export function RuangObrolan({
   denganUsername?: string;
 }) {
   const [room, setRoom] = useState<RoomItem[]>(awal);
+  const [memuatDaftarAwal, setMemuatDaftarAwal] = useState(awal.length === 0);
   const [aktifId, setAktifId] = useState<string | null>(awal[0]?.id ?? null);
   const [pesan, setPesan] = useState<PesanItem[]>([]);
   const [memuatChat, setMemuatChat] = useState(false);
@@ -264,8 +265,14 @@ export function RuangObrolan({
       }
     } catch {
       setErorDaftar("Tidak dapat menghubungi server pesan. Mencoba lagi...");
+    } finally {
+      setMemuatDaftarAwal(false);
     }
   }, [muatRiwayat]);
+
+  useEffect(() => {
+    if (awal.length === 0) void muatDaftar();
+  }, [awal.length, muatDaftar]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pola orkestrasi polling: muat riwayat saat room berganti
@@ -493,6 +500,8 @@ export function RuangObrolan({
         onMulaiBaru={handleMulaiBaru}
         tersembunyiMobile={aktifId !== null}
         eror={erorDaftar}
+        memuat={memuatDaftarAwal}
+        onCobaLagi={() => void muatDaftar()}
       />
       <div className={`flex-1 ${aktifId === null ? "hidden md:block" : "block"}`}>
         {/* Dialog pengaturan burner (Fase 3) */}

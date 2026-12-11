@@ -17,9 +17,11 @@ type ItemMenu = { label: string; href: string; lencana?: number };
 export function DasborDrawer({
   menu,
   namaKader,
+  hrefSitus = "/",
 }: {
   menu: ItemMenu[];
   namaKader: string;
+  hrefSitus?: string;
 }) {
   const [buka, setBuka] = useState(false);
   const pathname = usePathname();
@@ -27,7 +29,16 @@ export function DasborDrawer({
   const aktif = (href: string) => href === "/dasbor"
     ? pathname === "/dasbor"
     : jalurAktif(pathname, href);
-  const halamanAktif = menu.find((m) => aktif(m.href))?.label ?? "Dasbor";
+  const labelPrimer = pathname === "/dasbor"
+    ? "Ringkasan"
+    : pathname.startsWith("/dasbor/feed")
+      ? "Feed Kader"
+      : pathname.startsWith("/dasbor/komunitas")
+        ? "Komunitas Isu"
+        : pathname.startsWith("/profil/")
+          ? "Profil"
+          : undefined;
+  const halamanAktif = labelPrimer ?? menu.find((m) => aktif(m.href))?.label ?? "Dasbor";
 
   useEffect(() => {
     if (!buka) return;
@@ -137,6 +148,13 @@ export function DasborDrawer({
         </nav>
 
         <div className="border-t border-hitam-200 p-3">
+          <Link
+            href={hrefSitus}
+            onClick={() => setBuka(false)}
+            className="mb-3 flex min-h-11 items-center px-2 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700"
+          >
+            Lihat Situs Publik
+          </Link>
           <span className="block px-2 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
             Masuk sebagai {namaKader}
           </span>

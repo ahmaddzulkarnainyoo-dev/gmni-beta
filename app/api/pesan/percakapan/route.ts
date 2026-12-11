@@ -66,10 +66,12 @@ export async function GET(request: Request) {
       take: 50,
       include: {
         percakapan: {
-          include: {
+          select: {
+            id: true,
+            pesanTerakhirAt: true,
             anggota: {
               where: { userId: { not: user.id } },
-              include: {
+              select: {
                 user: {
                   select: {
                     id: true,

@@ -46,13 +46,16 @@ export default async function DasborLayout({
     .map((m) =>
       m.href === "/dasbor/notifikasi" ? { ...m, lencana: belumDibaca } : m,
     );
+  const menuDrawer = menu.filter(
+    (item) => !["/dasbor", "/dasbor/feed", "/dasbor/komunitas"].includes(item.href),
+  );
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="bg-hitam-900 text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           {/* Drawer mobile (hamburger + breadcrumb) — tersembunyi di md ke atas */}
-          <DasborDrawer menu={menu} namaKader={user.name ?? "Kader"} />
+          <DasborDrawer menu={menuDrawer} namaKader={user.name ?? "Kader"} />
           <LogoGMNI warne="putih" className="hidden h-8 w-8 md:block" />
           <Link href="/dasbor" className="font-serif text-lg font-bold">
             info{" "}
@@ -61,12 +64,6 @@ export default async function DasborLayout({
           <span className="ml-2 hidden border border-gmnimerah-500 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-gmnimerah-400 sm:inline-block">
             Dasbor Kader
           </span>
-          <Link
-            href="/"
-            className="ml-auto font-mono text-[11px] uppercase tracking-widest text-kertas-300 hover:text-gmnimerah-400"
-          >
-            Lihat Situs
-          </Link>
         </div>
       </header>
 

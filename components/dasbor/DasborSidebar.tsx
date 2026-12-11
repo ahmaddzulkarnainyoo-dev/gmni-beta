@@ -53,6 +53,12 @@ export function DasborSidebar({
           Masuk sebagai {namaKader}
         </span>
         <TombolKeluar variant="link-hari" className="mt-2" />
+        <Link
+          href="/"
+          className="mt-4 border-t border-hitam-200 px-3 pt-3 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-500 transition-colors hover:text-gmnimerah-700"
+        >
+          Lihat Situs Publik
+        </Link>
       </nav>
     </aside>
   );

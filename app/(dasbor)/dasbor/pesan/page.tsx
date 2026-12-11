@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { RuangObrolan } from "@/components/dasbor/pesan/RuangObrolan";
+import { RuangObrolan, type RoomItem } from "@/components/dasbor/pesan/RuangObrolan";
 import { apakahSalingDiblokir } from "@/lib/blokir";
 
 export const metadata: Metadata = { title: "Pesan" };
@@ -27,10 +27,12 @@ export default async function HalamanPesan({
       take: 50,
       include: {
         percakapan: {
-          include: {
+          select: {
+            id: true,
+            pesanTerakhirAt: true,
             anggota: {
               where: { userId: { not: user.id } },
-              include: {
+              select: {
                 user: {
                   select: {
                     id: true,
@@ -59,7 +61,7 @@ export default async function HalamanPesan({
     });
   } catch (error) {
     console.error("[pesan] gagal memuat daftar awal", error);
-    return <PesanGagalMemuat />;
+    return <HalamanPesanDenganShell userId={user.id} dengan={dengan} awal={[]} />;
   }
 
   let awal;
@@ -79,7 +81,7 @@ export default async function HalamanPesan({
             })
           : 0;
         return {
-          id: a.percakapanId,
+      id: a.percakapanId,
           pesanTerakhirAt: a.percakapan.pesanTerakhirAt?.toISOString() ?? null,
           lawan,
           pesanTerakhir: terakhir
@@ -98,9 +100,21 @@ export default async function HalamanPesan({
     );
   } catch (error) {
     console.error("[pesan] gagal menyusun daftar awal", error);
-    return <PesanGagalMemuat />;
+    return <HalamanPesanDenganShell userId={user.id} dengan={dengan} awal={[]} />;
   }
 
+  return <HalamanPesanDenganShell userId={user.id} dengan={dengan} awal={awal} />;
+}
+
+function HalamanPesanDenganShell({
+  userId,
+  dengan,
+  awal,
+}: {
+  userId: string;
+  dengan?: string;
+  awal: RoomItem[];
+}) {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="border-b-2 border-hitam-900 pb-3">
@@ -112,33 +126,7 @@ export default async function HalamanPesan({
         </p>
       </div>
       <div className="mt-6">
-        <RuangObrolan userId={user.id} awal={awal} denganUsername={dengan} />
-      </div>
-    </div>
-  );
-}
-
-function PesanGagalMemuat() {
-  return (
-    <div className="mx-auto max-w-5xl">
-      <div className="border-b-2 border-hitam-900 pb-3">
-        <h1 className="font-serif text-2xl font-extrabold text-hitam-900 md:text-3xl">
-          Pesan Kader
-        </h1>
-        <p className="mt-1 text-sm text-hitam-500">
-          Obrolan langsung 1-on-1 antar kader - privat, bukan untuk publik.
-        </p>
-      </div>
-      <div className="mt-6 border-2 border-gmnimerah-500 bg-gmnimerah-50 p-4">
-        <p role="alert" className="text-sm font-semibold text-gmnimerah-700">
-          Daftar pesan belum dapat dimuat. Coba muat ulang halaman atau tunggu sebentar.
-        </p>
-        <a
-          href="/dasbor/pesan"
-          className="mt-3 inline-block border-2 border-hitam-900 bg-white px-3 py-2 text-sm font-bold text-hitam-900 hover:bg-hitam-900 hover:text-white"
-        >
-          Coba lagi
-        </a>
+        <RuangObrolan userId={userId} awal={awal} denganUsername={dengan} />
       </div>
     </div>
   );

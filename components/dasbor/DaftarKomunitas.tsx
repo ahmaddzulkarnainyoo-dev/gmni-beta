@@ -58,6 +58,12 @@ export function DaftarKomunitas({ ruang: awal }: { ruang: RuangIsu[] }) {
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-hitam-500">
           Pengelola akan membuka ruang setelah ada moderator dan tujuan diskusi yang jelas.
         </p>
+        <Link
+          href="/dasbor/feed"
+          className="mt-5 inline-flex min-h-11 items-center justify-center bg-gmnimerah-600 px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-700"
+        >
+          Sementara, lihat Suara Kader
+        </Link>
       </div>
     );
   }

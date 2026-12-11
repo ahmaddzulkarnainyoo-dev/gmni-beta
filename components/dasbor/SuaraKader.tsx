@@ -131,6 +131,27 @@ export function SuaraKader({
     setJenisFilter(jenisAwal);
     setMemuatLagi(false);
   }, [awal, batch, jenisAwal]);
+  useEffect(() => {
+    const fokusKomposerDariTautan = () => {
+      if (window.location.hash !== "#buat-suara") return;
+      const timer = window.setTimeout(() => {
+        document.getElementById("buat-suara")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        textareaRef.current?.focus({ preventScroll: true });
+      }, 0);
+      return timer;
+    };
+
+    let timer = fokusKomposerDariTautan();
+    const saatHashBerubah = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = fokusKomposerDariTautan();
+    };
+    window.addEventListener("hashchange", saatHashBerubah);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener("hashchange", saatHashBerubah);
+    };
+  }, []);
   const feed = [
     ...posts.map((post) => ({ jenis: "suara" as const, id: post.id, createdAt: post.createdAt, post })),
     ...aktivitas.map((item) => ({ jenis: "aktivitas" as const, id: item.id, createdAt: item.createdAt, item })),
