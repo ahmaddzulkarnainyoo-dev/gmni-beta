@@ -340,3 +340,7 @@ P1 menambahkan filter judul/media pada kandidat, toggle pilih/hapus per sumber, 
 
 Halaman hasil menyediakan salin laporan dan unduh Markdown. Ekspor memuat topik, waktu analisis, ringkasan, pola/catatan bahasa, langkah verifikasi, disclaimer metodologis, serta daftar URL dan status sumber. Ekspor adalah snapshot hasil saat itu; tidak mengklaim validasi fakta otomatis.
 
+## 19. QA dan readiness (P4, 2026-12-11)
+
+Build production dan lint terfokus pada komponen Radar wajib dijalankan sebelum deploy. Lint global masih memiliki error lama di area non-Radar; error tersebut dicatat terpisah dan tidak boleh dianggap sebagai validasi Radar. Smoke test minimum: discovery isu, filter/pilih/hapus sumber, cluster, peta hasil, ekspor Markdown, reduced-motion, keyboard focus, dan viewport 320–1280 px.
+

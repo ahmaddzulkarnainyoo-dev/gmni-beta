@@ -20,12 +20,10 @@ export function RadarIntro({ onStart }: { onStart: () => void }) {
   const [activeStep, setActiveStep] = useState(0);
   const [demoIndex, setDemoIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [hasEntered, setHasEntered] = useState(false);
+  const hasEntered = true;
   const demoRef = useRef<HTMLDivElement>(null);
   const demo = DEMO_STATES[demoIndex];
   const step = STEPS[activeStep];
-
-  useEffect(() => setHasEntered(true), []);
 
   useEffect(() => {
     if (isPaused) return;
