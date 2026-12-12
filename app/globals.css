@@ -96,7 +96,14 @@
 .radar-intro { position: relative; isolation: isolate; }
 .radar-intro-noise { position: absolute; inset: 0; z-index: -1; opacity: .11; pointer-events: none; background-image: radial-gradient(#f2ebdd 0.6px, transparent 0.6px); background-size: 5px 5px; mask-image: linear-gradient(to bottom, #000, transparent 80%); }
 .radar-mark { display: grid; height: 2.15rem; width: 2.15rem; place-items: center; border: 1px solid #c49a55; border-radius: 999px; color: #c49a55; font-size: .9rem; }
-.radar-funnel { display: grid; place-items: center; }
+.radar-funnel { display: grid; place-items: center; isolation: isolate; }
+.radar-funnel::before { content: ""; position: absolute; inset: 7%; border: 1px solid rgb(242 235 221 / 10%); border-radius: 2.5rem; background: linear-gradient(145deg, rgb(242 235 221 / 5%), transparent 52%); box-shadow: inset 0 0 5rem rgb(196 154 85 / 4%), 0 2rem 5rem rgb(0 0 0 / 18%); }
+.radar-funnel-grid { position: absolute; inset: 8%; z-index: -1; border-radius: 2.5rem; opacity: .4; background-image: linear-gradient(rgb(242 235 221 / 6%) 1px, transparent 1px), linear-gradient(90deg, rgb(242 235 221 / 6%) 1px, transparent 1px); background-size: 2.25rem 2.25rem; mask-image: radial-gradient(circle at center, #000 0%, transparent 72%); }
+.radar-funnel-kicker { position: absolute; top: 11%; right: 14%; display: flex; align-items: center; gap: .45rem; color: #8b8174; font: .52rem/1 ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; }
+.radar-live-dot { width: .42rem; height: .42rem; border-radius: 999px; background: #7ea9a0; box-shadow: 0 0 0 .25rem rgb(126 169 160 / 13%); animation: radar-pulse 2.4s ease-in-out infinite; }
+.radar-funnel-corner { position: absolute; width: 1.25rem; height: 1.25rem; border-color: rgb(196 154 85 / 65%); }
+.radar-funnel-corner-tl { top: 9%; left: 10%; border-top: 1px solid; border-left: 1px solid; border-radius: .45rem 0 0; }
+.radar-funnel-corner-br { right: 10%; bottom: 9%; border-right: 1px solid; border-bottom: 1px solid; border-radius: 0 0 .45rem; }
 .radar-orbit { position: absolute; border: 1px solid rgb(242 235 221 / 18%); border-radius: 999px; }
 .radar-orbit-one { inset: 10%; animation: radar-orbit 26s linear infinite; }
 .radar-orbit-two { inset: 23%; border-style: dashed; border-color: rgb(196 154 85 / 45%); animation: radar-orbit 18s linear infinite reverse; }
@@ -112,7 +119,7 @@
 .radar-demo-caption button { border: 1px solid rgb(242 235 221 / 24%); border-radius: 999px; padding: .4rem .65rem; color: #f2ebdd; font-size: .55rem; letter-spacing: .12em; text-transform: uppercase; }
 .radar-demo-caption button:hover, .radar-demo-caption button:focus-visible { border-color: #c49a55; color: #c49a55; }
 .radar-demo-progress { position: absolute; right: 22%; bottom: 1rem; left: 22%; height: 1px; overflow: hidden; background: rgb(242 235 221 / 16%); }.radar-demo-progress span { display: block; height: 100%; background: #c49a55; transition: width .6s cubic-bezier(.22,1,.36,1); }
-@media (max-width: 640px) { .radar-funnel { max-width: 22rem; margin-top: -.5rem; }.radar-node { max-width: 7.5rem; padding: .45rem .55rem; font-size: .48rem; }.radar-demo-caption { bottom: 1.7rem; font-size: .48rem; }.radar-demo-progress { bottom: .8rem; } }
+@media (max-width: 640px) { .radar-funnel { max-width: 22rem; margin-top: -.5rem; }.radar-funnel::before { inset: 3%; border-radius: 1.6rem; }.radar-funnel-grid { inset: 4%; border-radius: 1.6rem; background-size: 1.6rem 1.6rem; }.radar-funnel-kicker { top: 7%; right: 8%; font-size: .42rem; }.radar-funnel-corner-tl { top: 5%; left: 6%; }.radar-funnel-corner-br { right: 6%; bottom: 5%; }.radar-node { max-width: 7.5rem; padding: .45rem .55rem; font-size: .48rem; }.radar-demo-caption { bottom: 1.7rem; font-size: .48rem; }.radar-demo-progress { bottom: .8rem; } }
 @media (prefers-reduced-motion: reduce) { .radar-orbit-one, .radar-orbit-two, .radar-funnel-core, .radar-node, .radar-signal, .radar-reveal { animation: none !important; transition: none !important; }.radar-reveal, .is-entered .radar-reveal { opacity: 1; transform: none; }.radar-demo-progress span { transition: none; } }
 
 /* ============================================================
