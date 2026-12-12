@@ -108,6 +108,8 @@ export function PanelKasKader() {
     }
   }
 
+  // Data fetching is intentionally kicked off when the selected year changes.
+  /* eslint-disable react-hooks/set-state-in-effect -- reset loading state before request */
   useEffect(() => {
     let dibatalkan = false;
     setMemuat(true);
@@ -131,6 +133,7 @@ export function PanelKasKader() {
       dibatalkan = true;
     };
   }, [tahunKalender]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const pratinjau = (() => {
     const mulai = parseTanggalDateOnly(mingguMulai);

@@ -139,6 +139,7 @@ function tanggalLabel(value: string): string {
 }
 
 export function PanelKasAdmin() {
+  const [waktuRender] = useState(() => Date.now());
   const [tahun, setTahun] = useState(() =>
     Number(tanggalWib(new Date()).slice(0, 4)),
   );
@@ -536,7 +537,7 @@ export function PanelKasAdmin() {
                       {item.minggu.map((minggu) => tanggalLabel(minggu.mulai)).join(", ")}
                     </p>
                     <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-amber-800">
-                      Menunggu {Math.max(0, Math.floor((Date.now() - new Date(item.createdAt).getTime()) / 86_400_000))} hari
+                      Menunggu {Math.max(0, Math.floor((waktuRender - new Date(item.createdAt).getTime()) / 86_400_000))} hari
                     </p>
                     {item.catatan && <p className="mt-2 text-sm text-hitam-600">Catatan: {item.catatan}</p>}
                   </div>

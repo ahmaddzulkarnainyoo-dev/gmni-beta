@@ -270,7 +270,9 @@ export function RuangObrolan({
     }
   }, [muatRiwayat]);
 
+  // Initial room list is fetched after mount when server props are empty.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch helper updates loading state
     if (awal.length === 0) void muatDaftar();
   }, [awal.length, muatDaftar]);
 

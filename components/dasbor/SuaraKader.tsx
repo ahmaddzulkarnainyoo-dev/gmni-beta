@@ -126,11 +126,14 @@ export function SuaraKader({
   const [memuatKomentarUntuk, setMemuatKomentarUntuk] = useState<string | null>(null);
   const [gangguanInteraksi, setGangguanInteraksi] = useState<string | null>(null);
   const [statusBagikan, setStatusBagikan] = useState<{ id: string; pesan: string } | null>(null);
+  // Hydrate client interaction state when server-provided feed props change.
+  /* eslint-disable react-hooks/set-state-in-effect -- synchronize server-provided feed props */
   useEffect(() => {
     setPosts(awal);
     setJenisFilter(jenisAwal);
     setMemuatLagi(false);
   }, [awal, batch, jenisAwal]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => {
     const fokusKomposerDariTautan = () => {
       if (window.location.hash !== "#buat-suara") return;
