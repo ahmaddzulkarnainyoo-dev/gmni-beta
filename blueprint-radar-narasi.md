@@ -342,5 +342,57 @@ Halaman hasil menyediakan salin laporan dan unduh Markdown. Ekspor memuat topik,
 
 ## 19. QA dan readiness (P4, 2026-12-11)
 
+Build production dan lint terfokus pada komponen Radar wajib dijalankan sebelum deploy. Smoke test minimum: discovery isu, filter/pilih/hapus sumber, cluster, peta hasil, ekspor Markdown, reduced-motion, keyboard focus, dan viewport 320-1280 px.
+
+## 20. Fase penyelesaian: landing premium dan workspace Radar penuh (rencana final, 2026-12-12)
+
+### Koreksi produk yang disepakati
+
+Saat ini tombol `Mulai analisis` hanya menyembunyikan intro di halaman yang sama. Ini belum memenuhi konsep halaman baru: sidebar, snackbar, navigasi, dan konteks harus berpindah ke workspace Radar yang berdiri sendiri. Route hasil `/dasbor/radar/analisis/[id]` sudah tersedia, tetapi route workspace perlu dipisahkan dari dashboard umum.
+
+### Fase A - Landing premium (P0)
+
+1. Ubah landing menjadi halaman penuh dengan hierarki editorial: hero singkat, ilustrasi funnel yang menjelaskan transformasi data, CTA utama, dan tombol `Pelajari metode`.
+2. Tambahkan entrance choreography, scroll reveal, node isu->sumber->cluster->bukti, dan transisi CTA yang tidak mengubah state analisis.
+3. Pastikan mobile tidak terasa seperti desktop yang diperkecil: headline ringkas, funnel vertikal, kontrol animasi dekat ibu jari, dan safe-area bottom navigation.
+4. Sediakan fallback reduced-motion dan static poster; animasi tidak boleh menjadi satu-satunya pembawa informasi.
+
+**Penerimaan P0:** landing terbaca dalam 3 detik, premium pada 320/375/768/1280 px, CTA jelas, tidak ada overflow, dan animasi dapat dijeda/dimatikan.
+
+### Fase B - Workspace baru (P0)
+
+1. Buat route `/dasbor/radar/ruang` sebagai shell khusus Radar, tanpa sidebar dashboard umum dan tanpa bottom-nav yang tidak relevan.
+2. Shell berisi topbar Radar, tombol `Kembali ke beranda`, status proses, snackbar kontekstual, dan panel kerja responsif.
+3. Tombol `Mulai analisis` melakukan `router.push('/dasbor/radar/ruang')`; tidak lagi sekadar `setShowIntro(false)`.
+4. Workspace dimulai dari input isu; pengguna dapat menarik kandidat berita otomatis, memilih/menghapus sumber, menyusun cluster, lalu menjalankan analisis.
+5. State proses disimpan lewat URL/id dan recovery server sehingga refresh tidak menghilangkan pekerjaan.
+
+**Penerimaan P0:** CTA membuka halaman baru secara nyata; tombol kembali bekerja; snackbar hanya muncul di workspace; refresh dan deep-link aman.
+
+### Fase C - Analisis bebas dan transparan (P1)
+
+1. Default isu-first: tulis pertanyaan, pilih jumlah sumber (5/10/20), rentang waktu, bahasa, dan media.
+2. Tarik berita otomatis; URL manual hanya fallback. Setiap sumber memiliki status, tanggal, media, dan alasan gagal.
+3. Filter, pilih, hapus, retry, dan edit sumber tanpa mengubah artikel diam-diam.
+4. Cluster awal dapat diedit; analisis akhir wajib memakai cluster yang sama agar hasil deterministik.
+
+**Penerimaan P1:** pengguna menyelesaikan analisis tanpa menyalin artikel dan setiap keputusan sumber dapat dilacak.
+
+### Fase D - Hasil multi-view (P2)
+
+Tab hasil: `Ringkasan`, `Peta narasi`, `Tabel sumber`, `Bahasa`, `Timeline`, dan `Bukti`. Semua view memakai data laporan yang sama.
+
+### Fase E - Bukti, ekspor, dan QA (P3/P4)
+
+Tambahkan ekspor Markdown/JSON, disclaimer metodologis, audit trail sumber, lalu jalankan lint, build, smoke test, reduced-motion, keyboard, responsive, dan uji error API sebelum deployment.
+
+### Urutan eksekusi
+
+`P0-A landing` -> `P0-B route workspace` -> `P1 discovery bebas` -> `P2 multi-view` -> `P3 ekspor` -> `P4 QA production`.
+
+Tidak ada fase berikutnya yang dianggap selesai sebelum kriteria penerimaan fase sebelumnya terpenuhi.
+
+### QA gate
+
 Build production dan lint terfokus pada komponen Radar wajib dijalankan sebelum deploy. Lint global masih memiliki error lama di area non-Radar; error tersebut dicatat terpisah dan tidak boleh dianggap sebagai validasi Radar. Smoke test minimum: discovery isu, filter/pilih/hapus sumber, cluster, peta hasil, ekspor Markdown, reduced-motion, keyboard focus, dan viewport 320–1280 px.
 
