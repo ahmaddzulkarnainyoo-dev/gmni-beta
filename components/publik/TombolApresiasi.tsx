@@ -6,12 +6,11 @@ import { Spinner } from "@/components/ui/Spinner";
 
 type StatusHasil = "idle" | "sukses" | "eror";
 
-/** Tombol apresiasi tepuk tangan ala Medium (login, +1 bertahap, cap 50). */
+/** Apresiasi artikel satu kali per pembaca; API tetap kompatibel dengan data tepuk lama. */
 export function TombolApresiasi({ artikelId }: { artikelId: string }) {
   const router = useRouter();
   const [total, setTotal] = useState<number | null>(null);
   const [saya, setSaya] = useState(0);
-  const [maks] = useState(50);
   const [memuat, setMemuat] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
   const [masuk, setMasuk] = useState(true);
@@ -29,15 +28,13 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
           if (typeof data.saya === "number") setSaya(data.saya);
         }
       } catch {
-        /* publik: diam */
+        /* Apresiasi bukan syarat untuk membaca artikel. */
       }
     })();
-    return () => {
-      batal = true;
-    };
+    return () => { batal = true; };
   }, [artikelId]);
 
-  async function tepuk() {
+  async function toggleApresiasi() {
     if (memuat) return;
     setMemuat(true);
     setEror(null);
@@ -46,7 +43,7 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
       const res = await fetch(`/api/artikel/${artikelId}/apresiasi`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tambah: 1 }),
+        body: JSON.stringify(saya > 0 ? { kurang: saya } : { tambah: 1 }),
       });
       const data = (await res.json()) as { total?: number; saya?: number; error?: string };
       if (res.status === 401) {
@@ -54,14 +51,16 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
         return;
       }
       if (!res.ok) {
-        setEror(data.error ?? "Gagal memberi apresiasi.");
+        setEror(data.error ?? "Apresiasi belum berhasil diperbarui.");
+        setHasil("eror");
         return;
       }
       if (typeof data.total === "number") setTotal(data.total);
       if (typeof data.saya === "number") setSaya(data.saya);
       setHasil("sukses");
     } catch {
-      setEror("Tidak dapat menghubungi server.");
+      setEror("Tidak dapat menghubungi server. Coba lagi.");
+      setHasil("eror");
     } finally {
       setMemuat(false);
     }
@@ -72,34 +71,41 @@ export function TombolApresiasi({ artikelId }: { artikelId: string }) {
       <button
         type="button"
         onClick={() => router.push("/login")}
-        className="inline-flex min-h-11 items-center gap-2 rounded-sm border-2 border-hitam-900 bg-kertas-100 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
+        className="article-appreciation-button"
       >
-        <span aria-hidden="true">👏</span>
-        <span>Masuk untuk bertepuk</span>
-        {total !== null && <span className="text-gmnimerah-600">{total}</span>}
+        <IkonApresiasi aktif={false} />
+        <span>Masuk untuk mengapresiasi</span>
+        {total !== null && <span className="article-action-count">{total.toLocaleString("id-ID")}</span>}
       </button>
     );
   }
 
-  const penuh = saya >= maks;
-
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className="article-appreciation-wrap">
       <button
         type="button"
-        onClick={tepuk}
-        disabled={memuat || penuh}
-        aria-live="polite"
-        className="inline-flex min-h-11 items-center gap-2 rounded-sm border-2 border-hitam-900 bg-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-900 transition-colors hover:bg-gmnimerah-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 disabled:cursor-not-allowed disabled:opacity-60"
+        onClick={toggleApresiasi}
+        disabled={memuat}
+        aria-pressed={saya > 0}
+        aria-label={saya > 0 ? "Hapus apresiasi dari artikel" : "Apresiasi artikel"}
+        className="article-appreciation-button"
       >
-        {memuat ? <Spinner /> : <span aria-hidden="true">👏</span>}
-        <span>{penuh ? `Penuh ${maks}×` : saya > 0 ? `Tepuk lagi (${saya}/${maks})` : "Beri tepuk tangan"}</span>
-        {total !== null && <span className="text-gmnimerah-600">{total}</span>}
+        {memuat ? <Spinner className="h-4 w-4" /> : <IkonApresiasi aktif={saya > 0} />}
+        <span>{saya > 0 ? "Diapresiasi" : "Apresiasi"}</span>
+        {total !== null && <span className="article-action-count">{total.toLocaleString("id-ID")}</span>}
       </button>
-      {hasil === "sukses" && (
-        <span className="text-xs font-semibold text-hitam-500">Terima kasih atas apresiasinya!</span>
-      )}
-      {eror && <span className="text-xs font-semibold text-gmnimerah-700">{eror}</span>}
+      <span className="sr-only" role="status" aria-live="polite">
+        {hasil === "sukses" ? (saya > 0 ? "Artikel diapresiasi. Terima kasih." : "Apresiasi dihapus.") : ""}
+      </span>
+      {eror && <span className="article-action-error" role="alert">{eror}</span>}
     </span>
+  );
+}
+
+function IkonApresiasi({ aktif }: { aktif: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill={aktif ? "currentColor" : "none"} className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 20.2 4.5 13A4.8 4.8 0 0 1 11.3 6l.7.8.7-.8a4.8 4.8 0 0 1 6.8 7L12 20.2Z" />
+    </svg>
   );
 }

@@ -9,17 +9,57 @@ export function TombolBookmark({ artikelId, login }: { artikelId: string; login:
   const { tampilkan } = useToast();
   const [tersimpan, setTersimpan] = useState(false);
   const [memuat, setMemuat] = useState(login);
-  useEffect(() => { if (!login) return; fetch(`/api/artikel/${artikelId}/bookmark`).then((res) => res.json()).then((data: { tersimpan?: boolean }) => setTersimpan(Boolean(data.tersimpan))).catch(() => undefined).finally(() => setMemuat(false)); }, [artikelId, login]);
+
+  useEffect(() => {
+    if (!login) return;
+    let batal = false;
+    fetch(`/api/artikel/${artikelId}/bookmark`)
+      .then((res) => res.json())
+      .then((data: { tersimpan?: boolean }) => { if (!batal) setTersimpan(Boolean(data.tersimpan)); })
+      .catch(() => undefined)
+      .finally(() => { if (!batal) setMemuat(false); });
+    return () => { batal = true; };
+  }, [artikelId, login]);
+
   async function toggle() {
-    if (!login) { tampilkan("Masuk untuk menyimpan artikel.", "error"); router.push("/login"); return; }
+    if (!login) {
+      tampilkan("Masuk untuk menyimpan artikel.", "error");
+      router.push("/login");
+      return;
+    }
     setMemuat(true);
     try {
       const res = await fetch(`/api/artikel/${artikelId}/bookmark`, { method: tersimpan ? "DELETE" : "POST" });
       const data = (await res.json()) as { tersimpan?: boolean; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Bookmark gagal diperbarui.");
+      if (!res.ok) throw new Error(data.error ?? "Simpanan belum berhasil diperbarui.");
       setTersimpan(Boolean(data.tersimpan));
       tampilkan(data.tersimpan ? "Artikel disimpan." : "Artikel dihapus dari simpanan.");
-    } catch (error) { tampilkan(error instanceof Error ? error.message : "Bookmark gagal diperbarui.", "error"); } finally { setMemuat(false); }
+    } catch (error) {
+      tampilkan(error instanceof Error ? error.message : "Simpanan belum berhasil diperbarui.", "error");
+    } finally {
+      setMemuat(false);
+    }
   }
-  return <button type="button" onClick={toggle} disabled={memuat} aria-pressed={tersimpan} className="min-h-11 rounded-sm border border-hitam-900 bg-kertas-100 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-700 transition-colors hover:border-gmnimerah-500 hover:text-gmnimerah-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 disabled:cursor-wait disabled:opacity-60">{memuat ? "Memuat…" : tersimpan ? "★ Tersimpan" : "☆ Simpan"}</button>;
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={memuat}
+      aria-pressed={tersimpan}
+      aria-label={tersimpan ? "Hapus artikel dari simpanan" : "Simpan artikel"}
+      className="article-bookmark-button"
+    >
+      <IkonBookmark aktif={tersimpan} />
+      <span>{memuat ? "Memuat…" : tersimpan ? "Tersimpan" : "Simpan"}</span>
+    </button>
+  );
+}
+
+function IkonBookmark({ aktif }: { aktif: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill={aktif ? "currentColor" : "none"} className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6.5 4.5h11v16l-5.5-3.8-5.5 3.8v-16Z" />
+    </svg>
+  );
 }

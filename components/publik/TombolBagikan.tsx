@@ -1,62 +1,108 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { bagikanNative, platformShareLinks, salinTeks } from "@/lib/share";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArticleShareDialog } from "@/components/publik/ArticleShareDialog";
-import { Spinner } from "@/components/ui/Spinner";
+import { bagikanNative, platformShareLinks, salinTeks } from "@/lib/share";
 
 type Props = { judul: string; ringkasan?: string | null; kategori: string; penulis: string; gambar?: string | null; url: string };
 
 export function TombolBagikan({ judul, ringkasan, kategori, penulis, gambar, url }: Props) {
   const [terbuka, setTerbuka] = useState(false);
   const [dialogTerbuka, setDialogTerbuka] = useState(false);
-  const [tersalin, setTersalin] = useState(false);
   const [nativeTersedia, setNativeTersedia] = useState(false);
-  const [nativeBusy, setNativeBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const pemicuRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const whatsapp = platformShareLinks({ title: judul, url }).find((tautan) => tautan.nama === "WhatsApp");
+
+  const tutupMenu = useCallback((kembalikanFokus = true) => {
+    setTerbuka(false);
+    if (kembalikanFokus) window.requestAnimationFrame(() => pemicuRef.current?.focus());
+  }, []);
+
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      setNativeTersedia(typeof navigator.share === "function");
-    }, 0);
-    return () => window.clearTimeout(id);
+    setNativeTersedia(typeof navigator.share === "function");
   }, []);
 
   useEffect(() => {
     if (!terbuka) return;
     const tutupDiLuar = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setTerbuka(false);
+      if (!menuRef.current?.contains(event.target as Node) && !pemicuRef.current?.contains(event.target as Node)) tutupMenu(false);
     };
-    const tekanEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setTerbuka(false); };
+    const tekanEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        tutupMenu();
+      }
+    };
     document.addEventListener("mousedown", tutupDiLuar);
     document.addEventListener("keydown", tekanEscape);
     return () => {
       document.removeEventListener("mousedown", tutupDiLuar);
       document.removeEventListener("keydown", tekanEscape);
     };
-  }, [terbuka]);
+  }, [terbuka, tutupMenu]);
 
   async function salin() {
-    if (!(await salinTeks(url))) return;
-    setTersalin(true);
-    window.setTimeout(() => setTersalin(false), 2200);
-  }
-  async function nativeShare() {
-    if (nativeBusy) return;
-    setNativeBusy(true);
-    await bagikanNative({ title: judul, text: `Baca artikel: ${judul}`, url });
-    setNativeBusy(false);
+    const berhasil = await salinTeks(url);
+    setStatus(berhasil ? "Tautan artikel disalin." : "Tautan belum dapat disalin. Coba lagi.");
+    tutupMenu();
   }
 
-  return <div className="relative flex flex-wrap items-center gap-2">
-    <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-500">Bagikan</span>
-    <button type="button" onClick={() => setDialogTerbuka(true)} className="min-h-11 rounded-sm bg-gmnimerah-600 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-700 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">Buat kartu</button>
-    <button type="button" onClick={() => setTerbuka((value) => !value)} aria-expanded={terbuka} aria-controls="menu-pilihan-share" className="min-h-11 rounded-sm border border-hitam-300 bg-kertas-100 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-hitam-700 transition-colors hover:border-gmnimerah-500 hover:text-gmnimerah-600 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">Pilihan berbagi</button>
-    {nativeTersedia && <button type="button" onClick={nativeShare} disabled={nativeBusy} className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-gmnimerah-600 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-gmnimerah-700 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 disabled:cursor-not-allowed disabled:opacity-50">{nativeBusy && <Spinner className="h-3.5 w-3.5" />}Bagikan</button>}
-    {terbuka && <div id="menu-pilihan-share" ref={menuRef} role="menu" aria-label="Pilihan berbagi artikel" className="absolute left-0 top-full z-30 mt-2 grid min-w-[230px] origin-top gap-1 border-2 border-hitam-900 bg-kertas-100 p-2 shadow-[5px_5px_0_#141414] animate-[share-menu-in_150ms_ease-out] motion-reduce:animate-none">
-      {platformShareLinks({ title: judul, url }).map((tautan) => <a key={tautan.nama} href={tautan.href} target="_blank" rel="noopener noreferrer" className="px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wide text-hitam-700 transition-colors hover:bg-gmnimerah-50 hover:text-gmnimerah-700">{tautan.nama}</a>)}
-      <button type="button" onClick={salin} className="border-t border-hitam-200 px-3 py-2 text-left font-mono text-[11px] font-bold uppercase tracking-wide text-hitam-700 hover:text-gmnimerah-600">{tersalin ? "Tautan disalin ✓" : "Salin tautan"}</button>
-    </div>}
-    <span className="sr-only" aria-live="polite">{tersalin ? "Tautan disalin" : ""}</span>
-    <ArticleShareDialog terbuka={dialogTerbuka} judul={judul} ringkasan={ringkasan} kategori={kategori} penulis={penulis} gambar={gambar} url={url} onTutup={() => setDialogTerbuka(false)} />
-  </div>;
+  async function bagikanLewatPerangkat() {
+    const berhasil = await bagikanNative({ title: judul, text: `Baca artikel: ${judul}`, url });
+    setStatus(berhasil ? "Artikel siap dibagikan." : "Berbagi dibatalkan atau tidak tersedia.");
+    tutupMenu();
+  }
+
+  function bukaKartu() {
+    setTerbuka(false);
+    setDialogTerbuka(true);
+  }
+
+  return (
+    <div className="relative flex items-center">
+      <button
+        ref={pemicuRef}
+        type="button"
+        onClick={() => { setStatus(""); setTerbuka((value) => !value); }}
+        aria-expanded={terbuka}
+        aria-controls="menu-bagikan-artikel"
+        className="article-share-trigger"
+      >
+        <IkonBagikan />
+        <span>Bagikan</span>
+      </button>
+      {terbuka && (
+        <div id="menu-bagikan-artikel" ref={menuRef} className="article-share-menu" role="group" aria-label="Cara membagikan artikel">
+          {nativeTersedia && <button type="button" onClick={bagikanLewatPerangkat}>Bagikan lewat aplikasi…</button>}
+          <button type="button" onClick={salin}>Salin tautan</button>
+          {whatsapp && <a href={whatsapp.href} target="_blank" rel="noopener noreferrer" onClick={() => tutupMenu()}>WhatsApp</a>}
+          <button type="button" onClick={bukaKartu}>Buat kartu artikel</button>
+        </div>
+      )}
+      <span className="sr-only" role="status" aria-live="polite">{status}</span>
+      <ArticleShareDialog
+        terbuka={dialogTerbuka}
+        judul={judul}
+        ringkasan={ringkasan}
+        kategori={kategori}
+        penulis={penulis}
+        gambar={gambar}
+        url={url}
+        onTutup={() => {
+          setDialogTerbuka(false);
+          window.requestAnimationFrame(() => pemicuRef.current?.focus());
+        }}
+      />
+    </div>
+  );
+}
+
+function IkonBagikan() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" />
+      <path d="m8.3 10.8 7.3-4.4M8.3 13.2l7.3 4.4" />
+    </svg>
+  );
 }

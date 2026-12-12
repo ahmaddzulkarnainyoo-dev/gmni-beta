@@ -6,13 +6,14 @@ type Heading = { id: string; teks: string; level: 2 | 3 };
 type Ukuran = "kecil" | "normal" | "besar";
 type Font = "serif" | "sans";
 type JarakBaris = "normal" | "longgar";
+type TemaBaca = "terang" | "krem" | "gelap";
 type StatusBaca = "idle" | "speaking" | "paused";
 
 type PreferensiBaca = {
   ukuran: Ukuran;
   font: Font;
   jarakBaris: JarakBaris;
-  gelap: boolean;
+  tema: TemaBaca;
   kecepatan: number;
 };
 
@@ -22,7 +23,7 @@ const PREFERENSI_AWAL: PreferensiBaca = {
   ukuran: "normal",
   font: "serif",
   jarakBaris: "normal",
-  gelap: false,
+  tema: "terang",
   kecepatan: 1,
 };
 
@@ -58,7 +59,12 @@ function bacaPreferensi(value: string | null): PreferensiBaca {
       ukuran: data.ukuran === "kecil" || data.ukuran === "besar" ? data.ukuran : "normal",
       font: data.font === "sans" ? "sans" : "serif",
       jarakBaris: data.jarakBaris === "longgar" ? "longgar" : "normal",
-      gelap: data.gelap === true,
+      tema:
+        data.tema === "krem" || data.tema === "gelap"
+          ? data.tema
+          : data.tema === "terang" || data.gelap !== true
+            ? "terang"
+            : "gelap",
       kecepatan:
         typeof data.kecepatan === "number" && [0.8, 1, 1.2, 1.4].includes(data.kecepatan)
           ? data.kecepatan
@@ -69,7 +75,17 @@ function bacaPreferensi(value: string | null): PreferensiBaca {
   }
 }
 
-export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode; judul?: string }) {
+export function PengalamanBacaArtikel({
+  children,
+  judul,
+  headerContent,
+  actionsContent,
+}: {
+  children: ReactNode;
+  judul?: string;
+  headerContent?: ReactNode;
+  actionsContent?: ReactNode;
+}) {
   const artikelRef = useRef<HTMLElement>(null);
   const bagianUcapanRef = useRef<string[]>([]);
   const indeksUcapanRef = useRef(0);
@@ -137,8 +153,13 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
       if (elemen) {
         const batas = elemen.getBoundingClientRect();
         const awal = window.scrollY + batas.top;
-        const tinggi = Math.max(elemen.offsetHeight - window.innerHeight, 1);
-        setProgres(Math.min(100, Math.max(0, ((window.scrollY - awal) / tinggi) * 100)));
+        const tinggi = Math.max(elemen.offsetHeight, 1);
+        const ruangGulir = tinggi - window.innerHeight;
+        const dibaca = ruangGulir > 0
+          ? window.scrollY - awal
+          : window.scrollY + window.innerHeight - awal;
+        const rentang = ruangGulir > 0 ? ruangGulir : tinggi;
+        setProgres(Math.min(100, Math.max(0, (dibaca / rentang) * 100)));
       }
       frame = 0;
     };
@@ -148,9 +169,12 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
     hitung();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    const pengamatUkuran = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onScroll);
+    pengamatUkuran?.observe(elemen);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      pengamatUkuran?.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
@@ -187,7 +211,8 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
         `reader-size-${preferensi.ukuran}`,
         `reader-font-${preferensi.font}`,
         `reader-leading-${preferensi.jarakBaris}`,
-        preferensi.gelap ? "reader-dark" : "",
+        preferensi.tema === "krem" ? "reader-cream" : "",
+        preferensi.tema === "gelap" ? "reader-dark" : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -309,11 +334,19 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
         <output className="reader-progress-value" aria-live="off">{Math.round(progres)}% dibaca</output>
       </div>
 
+      {headerContent && <header className="reader-article-header">{headerContent}</header>}
+      {actionsContent && <div className="reader-article-actions">{actionsContent}</div>}
+
       <section className="reader-toolbar" aria-label="Pengaturan membaca">
         <details className="reader-display-options">
-          <summary>Atur tampilan bacaan</summary>
+          <summary>
+            <span>Tampilan baca</span>
+            <span className="reader-preference-summary" aria-hidden="true">
+              {preferensi.tema === "gelap" ? "Gelap" : preferensi.tema === "krem" ? "Krem" : "Terang"} · {preferensi.font === "serif" ? "Serif" : "Sans"} · {preferensi.ukuran === "kecil" ? "Kecil" : preferensi.ukuran === "besar" ? "Besar" : "Sedang"}
+            </span>
+          </summary>
           <div className="reader-settings-row" role="group" aria-label="Tampilan artikel">
-          <span className="reader-toolbar-label">Tampilan</span>
+          <span className="reader-toolbar-label">Ukuran teks</span>
           <div className="reader-control-group" role="group" aria-label="Ukuran teks">
             {(["kecil", "normal", "besar"] as const).map((ukuran) => (
               <button
@@ -355,14 +388,13 @@ export function PengalamanBacaArtikel({ children, judul }: { children: ReactNode
               <option value="longgar">Lebih lega</option>
             </select>
           </label>
-          <button
-            type="button"
-            className="reader-control-button"
-            onClick={() => ubahPreferensi("gelap", !preferensi.gelap)}
-            aria-pressed={preferensi.gelap}
-          >
-            {preferensi.gelap ? "Tema kertas" : "Tema gelap"}
-          </button>
+          <div className="reader-control-group" role="group" aria-label="Tema bacaan">
+            {(["terang", "krem", "gelap"] as const).map((tema) => (
+              <button key={tema} type="button" onClick={() => ubahPreferensi("tema", tema)} aria-pressed={preferensi.tema === tema}>
+                {tema === "terang" ? "Terang" : tema === "krem" ? "Krem" : "Gelap"}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="reader-control-button"

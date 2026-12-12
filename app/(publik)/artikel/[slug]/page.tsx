@@ -121,71 +121,85 @@ export default async function HalamanArtikel({
     <div className="mx-auto max-w-6xl px-4 py-7 md:py-12">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,760px)_260px] lg:justify-between">
         <article className="min-w-0">
-          <header>
-        <Link
-          href={`/berita/${artikel.kategori.slug}`}
-          className="inline-block"
-        >
-          <KickerLabel>{artikel.kategori.nama}</KickerLabel>
-        </Link>
-        <h1 className="mt-4 font-serif text-3xl font-extrabold leading-[1.15] text-hitam-900 md:text-5xl">
-          {artikel.judul}
-        </h1>
-
-        {artikel.ringkasan && (
-          <p className="article-dek mt-4 max-w-[62ch] font-serif text-lg leading-relaxed text-hitam-600 md:text-xl">
-            {artikel.ringkasan}
-          </p>
-        )}
-
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hitam-200 py-3">
-          {byline.href ? (
+          <PengalamanBacaArtikel
+            judul={artikel.judul}
+            headerContent={
+              <>
             <Link
-              href={byline.href}
-              className="font-mono text-[12px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:text-gmnimerah-700"
+                  href={`/berita/${artikel.kategori.slug}`}
+                  className="inline-block"
             >
-              {byline.nama}
+                  <KickerLabel>{artikel.kategori.nama}</KickerLabel>
             </Link>
-          ) : (
-            <span className="font-mono text-[12px] font-bold uppercase tracking-widest text-hitam-700">
-              {byline.nama}
-            </span>
-          )}
-          <time
-            dateTime={artikel.tanggalTerbit?.toISOString()}
-            className="font-mono text-[12px] uppercase tracking-widest text-hitam-400"
+                <h1 className="reader-article-title mt-4 font-serif text-3xl font-extrabold leading-[1.15] text-hitam-900 md:text-5xl">
+                  {artikel.judul}
+                </h1>
+                {artikel.ringkasan && (
+                  <p className="article-dek mt-4 max-w-[62ch] font-serif text-lg leading-relaxed text-hitam-600 md:text-xl">
+                    {artikel.ringkasan}
+                  </p>
+                )}
+                <div className="reader-article-meta mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hitam-200 py-3">
+                  {byline.href ? (
+                    <Link
+                      href={byline.href}
+                      className="font-mono text-[12px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:text-gmnimerah-700"
+                    >
+                      {byline.nama}
+                    </Link>
+                  ) : (
+                    <span className="font-mono text-[12px] font-bold uppercase tracking-widest text-hitam-700">
+                      {byline.nama}
+                    </span>
+                  )}
+                  <time
+                    dateTime={artikel.tanggalTerbit?.toISOString()}
+                    className="font-mono text-[12px] uppercase tracking-widest text-hitam-400"
+                  >
+                    {fmtTanggal(artikel.tanggalTerbit)}
+                  </time>
+                  {artikel.visibilitasPenulis === "SAMARAN" && (
+                    <span className="font-mono text-[11px] uppercase tracking-widest text-gmnimerah-600">
+                      Nama disamarkan
+                    </span>
+                  )}
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400">
+                    {estimasiWaktuBaca(artikel.konten)} menit baca
+                  </span>
+                  <span
+                    className="font-mono text-[11px] uppercase tracking-widest text-hitam-400"
+                    aria-label={`${jumlahDilihat.toLocaleString("id-ID")} tayangan`}
+                  >
+                    {jumlahDilihat.toLocaleString("id-ID")} tayangan
+                  </span>
+                </div>
+                {artikel.gambarUtama && (
+                  <div className="mt-6 mb-8">
+                    <HeroGambarArtikel src={artikel.gambarUtama} judul={artikel.judul} preload />
+                  </div>
+                )}
+              </>
+            }
+            actionsContent={
+              <div className="article-actions mt-6" role="group" aria-label="Aksi artikel">
+                <TombolApresiasi artikelId={artikel.id} />
+                <TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} />
+                <TombolBagikan
+                  judul={artikel.judul}
+                  ringkasan={artikel.ringkasan}
+                  kategori={artikel.kategori.nama}
+                  penulis={byline.nama}
+                  gambar={artikel.gambarUtama}
+                  url={urlArtikel}
+                />
+              </div>
+            }
           >
-            {fmtTanggal(artikel.tanggalTerbit)}
-          </time>
-          {artikel.visibilitasPenulis === "SAMARAN" && (
-            <span className="font-mono text-[11px] uppercase tracking-widest text-gmnimerah-600">
-              Nama disamarkan
-            </span>
-          )}
-          <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400">{estimasiWaktuBaca(artikel.konten)} menit baca</span>
-          <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400" aria-label={`${jumlahDilihat.toLocaleString("id-ID")} tayangan`}>
-            {jumlahDilihat.toLocaleString("id-ID")} tayangan
-          </span>
-        </div>
-        {artikel.gambarUtama && (
-          <div className="mt-6 mb-8">
-            <HeroGambarArtikel src={artikel.gambarUtama} judul={artikel.judul} preload />
-          </div>
-        )}
-      </header>
-
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-hitam-200 py-3" role="group" aria-label="Aksi artikel">
-        <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-2"><TombolApresiasi artikelId={artikel.id} /></div>
-        <div className="flex min-h-11 items-center"><TombolBookmark artikelId={artikel.id} login={Boolean(sesi)} /></div>
-        <div className="flex min-h-11 items-center rounded-sm border border-hitam-200 bg-kertas-100 px-3"><TombolBagikan judul={artikel.judul} ringkasan={artikel.ringkasan} kategori={artikel.kategori.nama} penulis={byline.nama} gambar={artikel.gambarUtama} url={urlArtikel} /></div>
-      </div>
-
-      <PengalamanBacaArtikel judul={artikel.judul}>
-        <div
-          className="konten-artikel mt-8"
-          dangerouslySetInnerHTML={{ __html: artikel.konten }}
-        />
-      </PengalamanBacaArtikel>
+            <div
+              className="konten-artikel mt-8"
+              dangerouslySetInnerHTML={{ __html: artikel.konten }}
+            />
+          </PengalamanBacaArtikel>
 
       <SelectionShareToolbar judul={artikel.judul} penulis={byline.nama} url={urlArtikel} />
 
