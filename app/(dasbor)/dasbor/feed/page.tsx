@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function FeedKaderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[]; batch?: string | string[]; jenis?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; batch?: string | string[]; jenis?: string | string[]; post?: string | string[] }>;
 }) {
   const user = await requirePermission("artikel.buat");
   const params = await searchParams;
@@ -42,6 +42,7 @@ export default async function FeedKaderPage({
   const batch = Number.isInteger(batchRaw) ? Math.min(Math.max(batchRaw, 1), 6) : 1;
   const jenisRaw = Array.isArray(params.jenis) ? params.jenis[0] : params.jenis;
   const jenisAwal = ["suara", "artikel", "diskusi", "agenda"].includes(jenisRaw ?? "") ? jenisRaw as "suara" | "artikel" | "diskusi" | "agenda" : "semua";
+  const postIdSorotan = Array.isArray(params.post) ? params.post[0] : params.post;
   const batasSuara = batch * 30;
   const batasArtikel = batch * 12;
   const batasDiskusi = batch * 8;
@@ -90,6 +91,28 @@ export default async function FeedKaderPage({
     });
   const gagalMemuatSuara = hasilSuara.gagal;
   const posts = hasilSuara.posts.slice(0, batasSuara);
+  if (postIdSorotan && !posts.some((post) => post.id === postIdSorotan)) {
+    const postSorotan = await prisma.postinganKader.findFirst({
+      where: {
+        id: postIdSorotan,
+        status: "TERBIT",
+        penulis: {
+          statusAkun: "AKTIF",
+          OR: [{ profilTersembunyi: false }, { id: user.id }],
+          id: { notIn: idTerblokir },
+        },
+      },
+      select: {
+        id: true,
+        isi: true,
+        gambarUrl: true,
+        createdAt: true,
+        penulis: { select: { username: true, namaLengkap: true, fotoProfil: true, daerahAsal: true } },
+        _count: { select: { reaksi: true, komentar: true } },
+      },
+    });
+    if (postSorotan) posts.push(postSorotan);
+  }
   const suaraAdaLagi = hasilSuara.posts.length > batasSuara;
   const [artikelSemua, promptSemua, acaraSemua] = await Promise.all([
     denganFallback("artikel terbaru", () => prisma.artikel.findMany({

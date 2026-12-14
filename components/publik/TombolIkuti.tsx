@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 
 /**
  * TombolIkuti — ikuti / berhenti mengikuti kader lain dari profil publik
@@ -18,6 +19,7 @@ export function TombolIkuti({
   login: boolean;
   onFollowChange?: (mengikuti: boolean) => void;
 }) {
+  const { tampilkan } = useToast();
   const [mengikuti, setMengikuti] = useState(awalMengikuti);
   const [memuat, setMemuat] = useState(false);
   const [eror, setEror] = useState<string | null>(null);
@@ -51,6 +53,17 @@ export function TombolIkuti({
       const statusBaru = Boolean(data.mengikuti);
       setMengikuti(statusBaru);
       onFollowChange?.(statusBaru);
+      if (statusBaru) {
+        tampilkan("Kamu mengikuti kader ini.", "sukses", {
+          actionLabel: "Lihat suara terbaru",
+          actionHref: `/profil/${encodeURIComponent(username)}#catatan-pergerakan`,
+        });
+      } else {
+        tampilkan("Berhenti mengikuti kader ini.", "sukses", {
+          actionLabel: "Urungkan",
+          onAction: () => { void toggle(); },
+        });
+      }
     } catch {
       setEror("Tidak dapat menghubungi server.");
     } finally {

@@ -171,6 +171,23 @@ export default async function HalamanProfil({
     take: 6,
     select: { id: true, isi: true, createdAt: true, _count: { select: { reaksi: true, komentar: true } } },
   });
+  const aktivitasTerbaru = [
+    ...postingan.map((post) => ({
+      jenis: "suara" as const,
+      id: post.id,
+      tanggal: post.createdAt,
+      isi: post.isi,
+      href: `/dasbor/feed?post=${encodeURIComponent(post.id)}#post-${encodeURIComponent(post.id)}`,
+    })),
+    ...artikel.map((item) => ({
+      jenis: "artikel" as const,
+      id: item.id,
+      tanggal: item.tanggalTerbit ?? profil.tanggalBergabung,
+      judul: item.judul,
+      ringkasan: item.ringkasan,
+      href: `/artikel/${item.slug}`,
+    })),
+  ].sort((a, b) => b.tanggal.getTime() - a.tanggal.getTime()).slice(0, 4);
 
   // Badge publik (lazily, blueprint 8.4) — hanya untuk profil terbuka.
   await evaluasiBadgeKader(profil.id);
@@ -325,6 +342,37 @@ export default async function HalamanProfil({
         {[ ["Artikel terbit", statArtikel], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0], ["Komentar", statKomentar], ["Pengikut", statPengikut] ].map(([label, nilai]) => <dl key={label as string}><dt className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</dt><dd className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">{nilai}</dd></dl>)}
       </section>
 
+      <section aria-labelledby="judul-aktivitas-terbaru" className="mt-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <KickerLabel>Yang sedang dikerjakan</KickerLabel>
+            <h2 id="judul-aktivitas-terbaru" className="mt-2 font-serif text-2xl font-extrabold text-hitam-900">Aktivitas terbaru</h2>
+          </div>
+          {aktivitasTerbaru.length > 0 && <Link href="#catatan-pergerakan" className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 underline">Lihat semua aktivitas</Link>}
+        </div>
+        {aktivitasTerbaru.length > 0 ? (
+          <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            {aktivitasTerbaru.map((aktivitas) => (
+              <li key={`${aktivitas.jenis}-${aktivitas.id}`} className="border border-hitam-200 bg-white p-4 transition-colors hover:border-hitam-900">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">
+                  {aktivitas.jenis === "suara" ? "Suara kader" : "Artikel"} · {fmtTanggal(aktivitas.tanggal)}
+                </p>
+                <Link href={aktivitas.href} className="mt-2 block font-serif text-lg font-bold leading-snug text-hitam-900 hover:text-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">
+                  {aktivitas.jenis === "suara" ? aktivitas.isi : aktivitas.judul}
+                </Link>
+                {aktivitas.jenis === "artikel" && aktivitas.ringkasan && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-hitam-600">{aktivitas.ringkasan}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-4 border-2 border-dashed border-hitam-200 bg-kertas-100 p-5">
+            <p className="font-serif text-lg font-bold text-hitam-900">Belum ada aktivitas publik.</p>
+            <p className="mt-1 text-sm text-hitam-600">Ruang ini akan menampilkan gagasan dan tulisan terbaru kader.</p>
+            {pemilik && <div className="mt-4 flex flex-wrap gap-2"><Link href="/dasbor/feed" className="inline-flex min-h-10 items-center bg-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700">Bagikan suara</Link><Link href="/dasbor/tulis" className="inline-flex min-h-10 items-center border-2 border-hitam-900 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-white">Tulis artikel</Link></div>}
+          </div>
+        )}
+      </section>
+
       {pemilik && (
         <section aria-labelledby="judul-perjalanan-kontribusi" className="mt-6 border-2 border-hitam-900 bg-kertas-100 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -356,7 +404,7 @@ export default async function HalamanProfil({
         ) : (
           <div className="mt-5 space-y-3">
             {postingan.map((post) => (
-              <article key={post.id} className="border-2 border-hitam-900 bg-white p-4">
+                <article key={post.id} className="border-2 border-hitam-900 bg-white p-4">
                 <p className="whitespace-pre-wrap text-sm leading-7 text-hitam-800">{post.isi}</p>
                 <div className="mt-3 flex gap-4 border-t border-hitam-100 pt-2 font-mono text-[10px] uppercase tracking-widest text-hitam-400">
                   <span>{post._count.reaksi} apresiasi</span>
@@ -364,7 +412,7 @@ export default async function HalamanProfil({
                   <time>{fmtTanggal(post.createdAt)}</time>
                 </div>
                 <Link
-                  href={`/dasbor/feed#post-${post.id}`}
+                  href={`/dasbor/feed?post=${encodeURIComponent(post.id)}#post-${encodeURIComponent(post.id)}`}
                    className="mt-3 inline-flex min-h-9 items-center font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700"
                 >
                   Buka percakapan
