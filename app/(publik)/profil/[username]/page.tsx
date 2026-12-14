@@ -100,14 +100,14 @@ export default async function HalamanProfil({
   });
   if (!profil || profil.statusAkun !== "AKTIF") notFound();
 
-  const organisasi = await denganFallbackProfil(
+  const organisasi = (await denganFallbackProfil(
     "identitas organisasi",
     () => prisma.user.findUnique({
       where: { id: profil.id },
       select: { daerahAsal: true, cabangDpc: true, komisariat: true, cabangKomisariat: true },
     }),
     { daerahAsal: null, cabangDpc: null, komisariat: null, cabangKomisariat: null },
-  );
+  )) ?? { daerahAsal: null, cabangDpc: null, komisariat: null, cabangKomisariat: null };
 
   // Data pelengkap profil tidak boleh membuat halaman utama gagal terbuka
   // ketika tabel/kolom opsional belum tersedia pada environment tertentu.
