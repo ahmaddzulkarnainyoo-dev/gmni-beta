@@ -15,6 +15,19 @@ export const dynamic = "force-dynamic";
 
 type ParamsProfil = { username: string };
 
+async function denganFallbackProfil<T>(
+  bagian: string,
+  ambil: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await ambil();
+  } catch (error) {
+    console.error(`[profil] Gagal memuat ${bagian}:`, error);
+    return fallback;
+  }
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -38,8 +51,15 @@ export async function generateMetadata({
   // Jangan bocorkan nama/bio lewat metadata bila profil terkunci;
   // pemilik & staf moderasi tetap melihat penuh.
   const sesi = await getSessionUser();
-  if (sesi && sesi.id !== profil.id && await apakahSalingDiblokir(sesi.id, profil.id)) {
-    return { title: "Profil Tidak Tersedia" };
+  if (sesi && sesi.id !== profil.id) {
+    try {
+      if (await apakahSalingDiblokir(sesi.id, profil.id)) {
+        return { title: "Profil Tidak Tersedia" };
+      }
+    } catch (error) {
+      console.error("[profil] Gagal memeriksa blokir untuk metadata:", error);
+      return { title: "Profil Tidak Tersedia" };
+    }
   }
   const boleh =
     !profil.profilTersembunyi ||
@@ -66,19 +86,61 @@ export default async function HalamanProfil({
 
   const profil = await prisma.user.findUnique({
     where: { username },
-    include: {
+    select: {
+      id: true,
+      namaLengkap: true,
+      username: true,
+      fotoProfil: true,
+      bio: true,
+      statusAkun: true,
+      profilTersembunyi: true,
+      tanggalBergabung: true,
       role: { select: { nama: true } },
-      fokusIsu: { select: { tag: { select: { id: true, nama: true } } } },
-      streak: { select: { jumlahHariBeruntun: true } },
     },
   });
   if (!profil || profil.statusAkun !== "AKTIF") notFound();
 
+  const organisasi = await denganFallbackProfil(
+    "identitas organisasi",
+    () => prisma.user.findUnique({
+      where: { id: profil.id },
+      select: { daerahAsal: true, cabangDpc: true, komisariat: true, cabangKomisariat: true },
+    }),
+    { daerahAsal: null, cabangDpc: null, komisariat: null, cabangKomisariat: null },
+  );
+
+  // Data pelengkap profil tidak boleh membuat halaman utama gagal terbuka
+  // ketika tabel/kolom opsional belum tersedia pada environment tertentu.
+  const [fokusIsuPublik, fokusIsu, streak] = await Promise.all([
+    denganFallbackProfil(
+      "pengaturan fokus isu",
+      () => prisma.user.findUnique({ where: { id: profil.id }, select: { fokusIsuPublik: true } }).then((data) => data?.fokusIsuPublik ?? false),
+      false,
+    ),
+    denganFallbackProfil(
+      "daftar fokus isu",
+      () => prisma.fokusIsuKader.findMany({ where: { userId: profil.id }, select: { tag: { select: { id: true, nama: true } } } }),
+      [] as { tag: { id: string; nama: string } }[],
+    ),
+    denganFallbackProfil(
+      "streak kader",
+      () => prisma.streakKader.findUnique({ where: { userId: profil.id }, select: { jumlahHariBeruntun: true } }),
+      null,
+    ),
+  ]);
+
   const sesi = await getSessionUser();
   const pemilik = sesi?.id === profil.id;
-  const dibatasiBlokir = Boolean(
-    sesi && !pemilik && await apakahSalingDiblokir(sesi.id, profil.id),
-  );
+  let dibatasiBlokir = false;
+  if (sesi && !pemilik) {
+    try {
+      dibatasiBlokir = await apakahSalingDiblokir(sesi.id, profil.id);
+    } catch (error) {
+      // Gagal memeriksa blokir harus ditutup (fail-closed), bukan membocorkan profil.
+      console.error("[profil] Gagal memeriksa blokir; akses ditutup:", error);
+      dibatasiBlokir = true;
+    }
+  }
   if (dibatasiBlokir) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10 md:py-14">
@@ -155,22 +217,28 @@ export default async function HalamanProfil({
 
   // Hanya artikel TERBIT dengan visibilitas ASLI yang tampil di profil —
   // artikel SAMARAN/REDAKSI dikecualikan demi anonimitas (blueprint 6.2).
-  const artikel = await prisma.artikel.findMany({
-    where: {
-      penulisId: profil.id,
-      status: "TERBIT",
-      visibilitasPenulis: "ASLI",
-    },
-    orderBy: [{ disematkan: "desc" }, { tanggalTerbit: "desc" }],
-    take: 30,
-    select: PILIH_ARTIKEL_PUBLIK,
-  });
-  const postingan = await prisma.postinganKader.findMany({
-    where: { penulisId: profil.id, status: "TERBIT" },
-    orderBy: { createdAt: "desc" },
-    take: 6,
-    select: { id: true, isi: true, createdAt: true, _count: { select: { reaksi: true, komentar: true } } },
-  });
+  const [artikel, postingan] = await Promise.all([
+    denganFallbackProfil(
+      "artikel kader",
+      () => prisma.artikel.findMany({
+        where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" },
+        orderBy: [{ disematkan: "desc" }, { tanggalTerbit: "desc" }],
+        take: 30,
+        select: PILIH_ARTIKEL_PUBLIK,
+      }),
+      [],
+    ),
+    denganFallbackProfil(
+      "suara kader",
+      () => prisma.postinganKader.findMany({
+        where: { penulisId: profil.id, status: "TERBIT" },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: { id: true, isi: true, createdAt: true, _count: { select: { reaksi: true, komentar: true } } },
+      }),
+      [],
+    ),
+  ]);
   const aktivitasTerbaru = [
     ...postingan.map((post) => ({
       jenis: "suara" as const,
@@ -192,13 +260,13 @@ export default async function HalamanProfil({
   // Badge publik (lazily, blueprint 8.4) — hanya untuk profil terbuka.
   await evaluasiBadgeKader(profil.id);
   const [lencana, statPengikut, statDiikuti, sudahMengikuti, katalogBadge, statArtikel, statDibaca, statKomentar] = await Promise.all([
-    prisma.pencapaian.findMany({
+    denganFallbackProfil("lencana", () => prisma.pencapaian.findMany({
       where: { userId: profil.id },
       orderBy: { tanggalDiperoleh: "desc" },
       take: 12,
-    }),
-    prisma.follower.count({ where: { diikutiId: profil.id } }),
-    prisma.follower.count({ where: { pengikutId: profil.id } }),
+    }), []),
+    denganFallbackProfil("jumlah pengikut", () => prisma.follower.count({ where: { diikutiId: profil.id } }), 0),
+    denganFallbackProfil("jumlah akun diikuti", () => prisma.follower.count({ where: { pengikutId: profil.id } }), 0),
     sesi
       ? prisma.follower
           .findUnique({
@@ -208,9 +276,9 @@ export default async function HalamanProfil({
           .catch(() => null)
       : Promise.resolve(null),
     ambilKatalogBadge(),
-    prisma.artikel.count({ where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" } }),
-    prisma.artikel.aggregate({ where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" }, _sum: { jumlahDilihat: true } }),
-    prisma.komentar.count({ where: { penulisId: profil.id, status: "TAMPIL" } }),
+    denganFallbackProfil("jumlah artikel", () => prisma.artikel.count({ where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" } }), 0),
+    denganFallbackProfil("jumlah pembaca", () => prisma.artikel.aggregate({ where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" }, _sum: { jumlahDilihat: true } }), { _sum: { jumlahDilihat: null } }),
+    denganFallbackProfil("jumlah komentar artikel", () => prisma.komentar.count({ where: { penulisId: profil.id, status: "TAMPIL" } }), 0),
   ]);
 
   return (
@@ -263,25 +331,25 @@ export default async function HalamanProfil({
           <h1 id="judul-profil-publik" className="mt-2 font-serif text-3xl font-extrabold leading-tight text-hitam-900 md:text-4xl">
             {profil.namaLengkap}
           </h1>
-          {profil.daerahAsal && (
+          {organisasi.daerahAsal && (
             <p className="mt-1 font-mono text-[12px] uppercase tracking-widest text-hitam-400">
-              {profil.daerahAsal}
+              {organisasi.daerahAsal}
             </p>
           )}
-          {(profil.cabangDpc || profil.komisariat || profil.cabangKomisariat) && (
+          {(organisasi.cabangDpc || organisasi.komisariat || organisasi.cabangKomisariat) && (
             <p className="mt-1 font-mono text-[12px] uppercase tracking-widest text-hitam-400">
-              {[profil.cabangDpc, profil.komisariat ?? profil.cabangKomisariat]
+              [organisasi.cabangDpc, organisasi.komisariat ?? organisasi.cabangKomisariat]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
           )}
-          {profil.fokusIsuPublik && profil.fokusIsu.length > 0 && (
+          {fokusIsuPublik && fokusIsu.length > 0 && (
             <div className="mt-3">
               <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">
                 Fokus isu
               </p>
               <ul className="mt-2 flex flex-wrap gap-2" aria-label="Fokus isu kader">
-                {profil.fokusIsu.map(({ tag }) => (
+                {fokusIsu.map(({ tag }) => (
                   <li key={tag.id}>
                     <Link
                       href={`/cari?q=${encodeURIComponent(tag.nama)}`}
@@ -384,7 +452,7 @@ export default async function HalamanProfil({
              <Link href="/dasbor/pencapaian" className="inline-flex min-h-10 items-center border-2 border-hitam-900 bg-white px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">Lihat pencapaian</Link>
           </div>
           <div className="mt-4 flex items-end gap-3 border-t border-hitam-200 pt-4">
-            <p className="font-serif text-4xl font-extrabold leading-none text-hitam-900">{profil.streak?.jumlahHariBeruntun ?? 0}</p>
+            <p className="font-serif text-4xl font-extrabold leading-none text-hitam-900">{streak?.jumlahHariBeruntun ?? 0}</p>
             <p className="pb-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">hari aktif beruntun</p>
           </div>
         </section>

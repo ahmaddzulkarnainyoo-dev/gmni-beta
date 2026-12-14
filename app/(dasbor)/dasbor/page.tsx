@@ -215,7 +215,7 @@ export default async function DasborPage() {
       )}
       <WidgetAktivitas />
       <section className="relative isolate overflow-hidden border-2 border-hitam-900 bg-hitam-900 px-5 py-6 text-white shadow-[5px_5px_0_0_#a31520] sm:px-8 sm:py-8">
-        <div aria-hidden="true" className="absolute -right-12 -top-16 -z-10 h-56 w-56 rounded-full border-[28px] border-white/5" />
+        <div aria-hidden="true" className="absolute -right-12 -top-16 -z-10 h-56 w-56 rounded-full border-28 border-white/5" />
         <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <KickerLabel warne="putih">Ruang gerak kader</KickerLabel>
@@ -230,11 +230,11 @@ export default async function DasborPage() {
             </p>
           </div>
           {user.permissions.includes("artikel.buat") && (
-            <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[25rem]">
-              <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-gmnimerah-500 bg-gmnimerah-600 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-100">
+              <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-gmnimerah-500 bg-gmnimerah-600 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 Buat Suara Kader <span aria-hidden="true">-&gt;</span>
               </Link>
-              <Link href="/dasbor/komunitas" className="inline-flex min-h-12 items-center justify-center border-2 border-white/40 bg-white/5 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-hitam-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <Link href="/dasbor/komunitas" className="inline-flex min-h-12 items-center justify-center border-2 border-white/40 bg-white/5 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-hitam-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 Temukan ruang diskusi
               </Link>
             </div>
@@ -274,7 +274,7 @@ export default async function DasborPage() {
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">{k.label}</p>
             <p className="mt-2 font-serif text-3xl font-extrabold tabular-nums text-hitam-900">{k.nilai}</p>
             <p className="mt-1 flex-1 text-xs leading-5 text-hitam-600">{k.sub}</p>
-            {k.href && <Link href={k.href} className="mt-2 inline-flex min-h-11 items-center self-start font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:text-gmnimerah-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">Lihat detail <span className="ml-1" aria-hidden="true">-&gt;</span></Link>}
+            {k.href && <Link href={k.href} className="mt-2 inline-flex min-h-11 items-center self-start font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-700 hover:text-gmnimerah-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">Lihat detail <span className="ml-1" aria-hidden="true">-&gt;</span></Link>}
           </article>
         ))}
       </section>
@@ -292,7 +292,7 @@ export default async function DasborPage() {
           </div>
           <Link
             href="/leaderboard"
-            className="inline-flex min-h-11 items-center font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:text-gmnimerah-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
+            className="inline-flex min-h-11 items-center font-mono text-[11px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:text-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
           >
             Papan Penuh -&gt;
           </Link>
@@ -310,7 +310,7 @@ export default async function DasborPage() {
                 Belum ada kontribusi berpoin yang tercatat. Mulai dengan satu suara atau komentar bermakna—setiap kader memulai dari langkah pertama.
               </p>
             </div>
-            <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-11 shrink-0 items-center justify-center border-2 border-hitam-900 bg-gmnimerah-600 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">
+            <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-11 shrink-0 items-center justify-center border-2 border-hitam-900 bg-gmnimerah-600 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">
               Buat Suara Kader -&gt;
             </Link>
           </div>
@@ -327,7 +327,7 @@ export default async function DasborPage() {
                       : `${selisihKeLimaBesar} poin lagi untuk menyamai ambang lima besar.`}
                   </p>
                 </div>
-                <Link href="/dasbor/feed#buat-suara" className="mt-3 inline-flex min-h-11 items-center justify-center border-2 border-hitam-900 bg-white px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 sm:mt-0">
+                <Link href="/dasbor/feed#buat-suara" className="mt-3 inline-flex min-h-11 items-center justify-center border-2 border-hitam-900 bg-white px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 sm:mt-0">
                   Tambah kontribusi -&gt;
                 </Link>
               </div>
@@ -372,7 +372,7 @@ export default async function DasborPage() {
             {user.permissions.includes("artikel.buat") && (
               <div className="flex flex-col gap-3 border-t border-hitam-200 bg-kertas-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <p className="text-sm text-hitam-600">Papan ini merangkum kontribusi pekan berjalan. Setiap gagasan bermakna punya tempat di sini.</p>
-                <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors duration-200 hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 motion-reduce:transition-none">
+                <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors duration-200 hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 motion-reduce:transition-none">
                   Tulis kontribusi <span aria-hidden="true">-&gt;</span>
                 </Link>
               </div>
@@ -401,7 +401,7 @@ export default async function DasborPage() {
         </div>
         <Link
           href="/dasbor/radar"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-xs font-bold uppercase tracking-widest text-white transition-colors hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600"
         >
           Buka Radar Narasi -&gt;
         </Link>

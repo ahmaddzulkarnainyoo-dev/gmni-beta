@@ -5,12 +5,19 @@ import { KartuArtikel } from "@/components/ui/KartuArtikel";
 import { KickerLabel } from "@/components/ui/KickerLabel";
 import { Tombol } from "@/components/ui/Tombol";
 import { ambilTerbitTerbaru, ambilTerpopuler, bylineArtikel, fmtTanggal } from "@/lib/articles";
+import { ambilPeringkatMingguan } from "@/lib/gamifikasi";
 
 export const dynamic = "force-dynamic";
 
 export default async function Beranda() {
-  const terbaru = await ambilTerbitTerbaru(9);
-  const terpopuler = await ambilTerpopuler(6);
+  const [terbaru, terpopuler, kaderTeraktif] = await Promise.all([
+    ambilTerbitTerbaru(9),
+    ambilTerpopuler(6),
+    ambilPeringkatMingguan(3).catch((error) => {
+      console.error("[beranda] Leaderboard mingguan gagal dimuat:", error);
+      return [];
+    }),
+  ]);
   const unggulan = terbaru[0] ?? null;
   const railTerbaru = terbaru.slice(1, 6);
   return (
@@ -107,7 +114,7 @@ export default async function Beranda() {
                     <li key={a.id}>
                       <Link
                         href={`/artikel/${a.slug}`}
-                        className="group grid grid-cols-[2rem_minmax(0,1fr)] gap-3 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gmnimerah-600"
+                        className="group grid grid-cols-[2rem_minmax(0,1fr)] gap-3 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gmnimerah-600"
                       >
                         <span className="pt-0.5 font-mono text-sm text-gmnimerah-600">
                           {String(index + 1).padStart(2, "0")}
@@ -134,6 +141,58 @@ export default async function Beranda() {
           </div>
         )}
       </section>
+
+      {kaderTeraktif.length > 0 && (
+        <section className="mx-auto mt-10 max-w-6xl px-4" aria-labelledby="kader-teraktif-title">
+          <div className="grid gap-6 border-2 border-hitam-900 bg-kertas-100 p-5 shadow-[6px_6px_0_0_var(--color-gmnimerah-500)] sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div>
+              <KickerLabel warne="merah">Sorotan Mingguan · reset Senin</KickerLabel>
+              <h2 id="kader-teraktif-title" className="mt-2 font-serif text-2xl font-extrabold text-hitam-900 md:text-3xl">
+                Kader Teraktif Pekan Ini
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-hitam-600">
+                Tulisan terbit, diskusi, dan konsistensi ikut dihitung. Satu tulisan terbit bernilai 10 poin.
+              </p>
+            </div>
+            <Link
+              href="/leaderboard"
+              className="w-fit border-b-2 border-gmnimerah-500 pb-1 font-mono text-xs font-bold uppercase tracking-widest text-gmnimerah-700 transition-colors hover:text-hitam-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gmnimerah-600"
+            >
+              Lihat leaderboard →
+            </Link>
+            <ol className="grid gap-3 sm:grid-cols-3 md:col-span-2">
+              {kaderTeraktif.map((kader, index) => (
+                <li key={kader.userId}>
+                  <Link
+                    href={`/profil/${kader.username}`}
+                    className={`group block h-full border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 ${
+                      index === 0
+                        ? "border-gmnimerah-500 bg-hitam-900 text-white hover:bg-hitam-800"
+                        : "border-hitam-300 bg-white text-hitam-900 hover:border-gmnimerah-500"
+                    }`}
+                  >
+                    <span className={`font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${index === 0 ? "text-gmnimerah-300" : "text-gmnimerah-700"}`}>
+                      {index === 0 ? "✦ Pekan ini · #1" : `Peringkat #${index + 1}`}
+                    </span>
+                    <span className="mt-2 block truncate font-serif text-lg font-extrabold group-hover:underline">
+                      {kader.namaLengkap}
+                    </span>
+                    <span className={`mt-0.5 block truncate font-mono text-[11px] ${index === 0 ? "text-kertas-300" : "text-hitam-500"}`}>
+                      @{kader.username}{kader.daerahAsal ? ` · ${kader.daerahAsal}` : ""}
+                    </span>
+                    <span className="mt-4 flex items-baseline justify-between gap-2 border-t border-current/20 pt-3">
+                      <span className="font-mono text-xl font-extrabold">{kader.totalPoin} <span className="text-xs">pts</span></span>
+                      <span className={`text-right font-mono text-[10px] uppercase tracking-wider ${index === 0 ? "text-kertas-300" : "text-hitam-500"}`}>
+                        {kader.jumlahArtikel} tulisan · {kader.jumlahKomentar} komentar
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )}
 
       {terpopuler.length > 0 && (
         <section className="mx-auto mt-14 max-w-6xl px-4">

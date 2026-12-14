@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import Link from "next/link";
+import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { bylineArtikel, fmtTanggal } from "@/lib/articles";
 import { getSessionUser } from "@/lib/session";
@@ -54,7 +55,7 @@ export default async function HalamanArtikel({
     where: { slug, status: "TERBIT" },
     include: {
       kategori: true,
-      penulis: { select: { namaLengkap: true, username: true } },
+      penulis: { select: { namaLengkap: true, username: true, fotoProfil: true } },
       tags: { include: { tag: true } },
     },
   });
@@ -74,6 +75,8 @@ export default async function HalamanArtikel({
   }
 
   const byline = bylineArtikel(artikel);
+  const fotoPenulis = artikel.visibilitasPenulis === "ASLI" ? artikel.penulis.fotoProfil : null;
+  const inisialPenulis = byline.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((kata) => kata[0]).join("").toLocaleUpperCase("id-ID");
   const kepala = await headers();
   const host = kepala.get("x-forwarded-host") ?? kepala.get("host") ?? "localhost:3000";
   const protokol = host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https";
@@ -139,39 +142,49 @@ export default async function HalamanArtikel({
                     {artikel.ringkasan}
                   </p>
                 )}
-                <div className="reader-article-meta mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hitam-200 py-3">
-                  {byline.href ? (
-                    <Link
-                      href={byline.href}
-                      className="font-mono text-[12px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:text-gmnimerah-700"
-                    >
-                      {byline.nama}
-                    </Link>
-                  ) : (
-                    <span className="font-mono text-[12px] font-bold uppercase tracking-widest text-hitam-700">
-                      {byline.nama}
+                <div className="reader-article-meta mt-6 flex flex-col gap-3 border-y border-hitam-200 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {fotoPenulis ? (
+                      <Image
+                        src={fotoPenulis}
+                        alt=""
+                        width={44}
+                        height={44}
+                        unoptimized
+                        className="size-11 shrink-0 rounded-full border border-hitam-200 object-cover"
+                      />
+                    ) : (
+                      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gmnimerah-200 bg-gmnimerah-50 font-serif text-sm font-semibold text-gmnimerah-700">
+                        {inisialPenulis || "IM"}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-hitam-400">Penulis</p>
+                      {byline.href ? (
+                        <Link href={byline.href} className="block truncate text-sm font-semibold text-hitam-800 transition-colors hover:text-gmnimerah-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600">
+                          {byline.nama}
+                        </Link>
+                      ) : (
+                        <span className="block truncate text-sm font-semibold text-hitam-800">{byline.nama}</span>
+                      )}
+                      {artikel.visibilitasPenulis === "SAMARAN" && (
+                        <span className="text-xs text-gmnimerah-600">Nama disamarkan</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-14 text-xs text-hitam-500 sm:justify-end sm:pl-0">
+                    {artikel.tanggalTerbit && (
+                      <time dateTime={artikel.tanggalTerbit.toISOString()}>
+                        Terbit {fmtTanggal(artikel.tanggalTerbit)}
+                      </time>
+                    )}
+                    <span aria-hidden="true" className="text-hitam-300">·</span>
+                    <span>{estimasiWaktuBaca(artikel.konten)} menit baca</span>
+                    <span aria-hidden="true" className="text-hitam-300">·</span>
+                    <span aria-label={`${jumlahDilihat.toLocaleString("id-ID")} tayangan`}>
+                      {jumlahDilihat.toLocaleString("id-ID")} tayangan
                     </span>
-                  )}
-                  <time
-                    dateTime={artikel.tanggalTerbit?.toISOString()}
-                    className="font-mono text-[12px] uppercase tracking-widest text-hitam-400"
-                  >
-                    {fmtTanggal(artikel.tanggalTerbit)}
-                  </time>
-                  {artikel.visibilitasPenulis === "SAMARAN" && (
-                    <span className="font-mono text-[11px] uppercase tracking-widest text-gmnimerah-600">
-                      Nama disamarkan
-                    </span>
-                  )}
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-hitam-400">
-                    {estimasiWaktuBaca(artikel.konten)} menit baca
-                  </span>
-                  <span
-                    className="font-mono text-[11px] uppercase tracking-widest text-hitam-400"
-                    aria-label={`${jumlahDilihat.toLocaleString("id-ID")} tayangan`}
-                  >
-                    {jumlahDilihat.toLocaleString("id-ID")} tayangan
-                  </span>
+                  </div>
                 </div>
                 {artikel.gambarUtama && (
                   <div className="mt-6 mb-8">
