@@ -1604,3 +1604,46 @@
     animation: none;
   }
 }
+.radar-workspace-shell {
+  position: relative;
+}
+
+.radar-workspace-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgb(31 31 31 / 18%);
+  padding-bottom: 1rem;
+}
+
+.radar-workspace-kicker {
+  color: #a87931;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.radar-workspace-back {
+  border: 1px solid rgb(31 31 31 / 25%);
+  padding: 0.55rem 0.75rem;
+  color: #292929;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.radar-workspace-back:hover {
+  background: #1f1f1f;
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .radar-workspace-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -58,12 +58,16 @@ export function RadarDashboard({
   providers,
   encryptionReady,
   databaseReady,
+  initialShowIntro = true,
+  workspace = false,
 }: {
   laporan: LaporanRingkas[];
   konfigurasi: Konfigurasi;
   providers: Provider[];
   encryptionReady: boolean;
   databaseReady: boolean;
+  initialShowIntro?: boolean;
+  workspace?: boolean;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("BANDINGKAN_SUMBER");
@@ -80,7 +84,7 @@ export function RadarDashboard({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("SEMUA");
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(initialShowIntro);
   const [discovered, setDiscovered] = useState<DiscoveredSource[]>([]);
   const [sourceFilter, setSourceFilter] = useState("");
   const [discovering, setDiscovering] = useState(false);
@@ -162,7 +166,7 @@ export function RadarDashboard({
     pakaiSumber(url);
   }
 
-  if (showIntro) return <RadarIntro onStart={() => setShowIntro(false)} />;
+  if (showIntro) return <RadarIntro onStart={() => router.push("/dasbor/radar/ruang")} />;
 
   async function buatAnalisis(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -237,7 +241,16 @@ export function RadarDashboard({
   }
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className={workspace ? "radar-workspace-shell space-y-8 pb-12" : "space-y-8 pb-12"}>
+      {workspace && (
+        <header className="radar-workspace-header">
+          <div>
+            <p className="radar-workspace-kicker">Ruang analisis</p>
+            <h1 className="font-serif text-2xl font-bold text-hitam-900">Radar Narasi</h1>
+          </div>
+          <Link href="/dasbor/radar" className="radar-workspace-back">← Kembali ke pengantar</Link>
+        </header>
+      )}
       <button type="button" onClick={() => setShowIntro(true)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-hitam-500 underline decoration-hitam-300 underline-offset-4 hover:text-gmnimerah-700">← Tentang Radar Narasi</button>
       <section aria-label="Tahapan analisis" className="overflow-hidden border border-hitam-900 bg-hitam-900 text-white">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-6">
