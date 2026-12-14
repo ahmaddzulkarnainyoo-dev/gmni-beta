@@ -91,6 +91,7 @@ export function PengalamanBacaArtikel({
   const indeksUcapanRef = useRef(0);
   const sesiUcapanRef = useRef(0);
   const posisiUcapanRef = useRef(0);
+  const temaTimerRef = useRef<number | null>(null);
   const [progres, setProgres] = useState(0);
   const [heading, setHeading] = useState<Heading[]>([]);
   const [preferensi, setPreferensi] = useState(PREFERENSI_AWAL);
@@ -101,6 +102,11 @@ export function PengalamanBacaArtikel({
   const [statusBaca, setStatusBaca] = useState<StatusBaca>("idle");
   const [pesanBaca, setPesanBaca] = useState("");
   const [opsiSuaraTerbuka, setOpsiSuaraTerbuka] = useState(false);
+  const [temaBertransisi, setTemaBertransisi] = useState(false);
+
+  useEffect(() => () => {
+    if (temaTimerRef.current !== null) window.clearTimeout(temaTimerRef.current);
+  }, []);
 
   useEffect(() => {
     try {
@@ -224,6 +230,14 @@ export function PengalamanBacaArtikel({
     setPreferensi((saatIni) => ({ ...saatIni, [kunci]: nilai }));
   }
 
+  function ubahTema(tema: TemaBaca) {
+    if (preferensi.tema === tema) return;
+    ubahPreferensi("tema", tema);
+    setTemaBertransisi(true);
+    if (temaTimerRef.current !== null) window.clearTimeout(temaTimerRef.current);
+    temaTimerRef.current = window.setTimeout(() => setTemaBertransisi(false), 720);
+  }
+
   function ubahOpsiSuara(ubah: () => void) {
     ubah();
     if (statusBaca !== "speaking") return;
@@ -330,6 +344,11 @@ export function PengalamanBacaArtikel({
 
   return (
     <div className={kelas}>
+      {temaBertransisi && (
+        <div className="reader-theme-flash" aria-hidden="true">
+          <span style={{ backgroundImage: "url('/logo.png')" }} />
+        </div>
+      )}
       <div className="reader-progress" role="progressbar" aria-label="Progres membaca artikel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres)}>
         <span style={{ width: `${progres}%` }} />
         <output className="reader-progress-value" aria-live="off">{Math.round(progres)}% dibaca</output>
@@ -391,7 +410,7 @@ export function PengalamanBacaArtikel({
           </label>
           <div className="reader-control-group" role="group" aria-label="Tema bacaan">
             {(["terang", "krem", "gelap"] as const).map((tema) => (
-              <button key={tema} type="button" onClick={() => ubahPreferensi("tema", tema)} aria-pressed={preferensi.tema === tema}>
+              <button key={tema} type="button" onClick={() => ubahTema(tema)} aria-pressed={preferensi.tema === tema}>
                 {tema === "terang" ? "Terang" : tema === "krem" ? "Krem" : "Gelap"}
               </button>
             ))}
@@ -408,16 +427,16 @@ export function PengalamanBacaArtikel({
         </details>
 
         <div className="reader-audio-row" role="group" aria-label="Kontrol audio artikel">
-          <div className="reader-audio-intro">
-            <strong>Dengarkan artikel</strong>
-            <span>Perangkatmu akan membacakan isi artikel dengan suara.</span>
-          </div>
           {!suaraTersedia ? (
             <span className="reader-audio-note">Fitur ini belum didukung browser ini. Coba gunakan browser lain.</span>
           ) : statusBaca === "idle" ? (
             <>
-              <button type="button" className="reader-control-button reader-audio-start" onClick={mulaiBaca}>
-                Dengarkan artikel
+              <button type="button" className="reader-control-button reader-audio-start" onClick={mulaiBaca} aria-label="Dengarkan artikel" title="Dengarkan artikel">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                </svg>
+                <span>Dengarkan</span>
               </button>
               {pesanBaca && <span className="reader-audio-note" role="status" aria-live="polite">{pesanBaca}</span>}
             </>

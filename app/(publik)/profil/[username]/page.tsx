@@ -338,7 +338,7 @@ export default async function HalamanProfil({
           )}
           {(organisasi.cabangDpc || organisasi.komisariat || organisasi.cabangKomisariat) && (
             <p className="mt-1 font-mono text-[12px] uppercase tracking-widest text-hitam-400">
-              [organisasi.cabangDpc, organisasi.komisariat ?? organisasi.cabangKomisariat]
+              {[organisasi.cabangDpc, organisasi.komisariat ?? organisasi.cabangKomisariat]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
