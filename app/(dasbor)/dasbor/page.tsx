@@ -177,12 +177,13 @@ export default async function DasborPage() {
 
   const kartu: Array<{ label: string; nilai: string; sub: string; href?: string }> = [
     {
-      label: "Peringkat",
-      nilai: ringkasanGagal ? "—" : ringkasan.peringkat ? `#${ringkasan.peringkat}` : "-",
-      sub: ringkasan.peringkat
-        ? "Di antara kader yang tampil di papan pekan ini"
-        : "Kontribusi pertamamu membuka posisi di papan",
-      href: "/leaderboard",
+      label: "Aktivitas",
+      nilai: ringkasanGagal ? "—" : String(jumlahAktivitas),
+      sub: ringkasanGagal
+        ? "Data pekan ini belum tersedia"
+        : jumlahAktivitas > 0
+          ? "Kontribusi yang tercatat pekan ini"
+          : "Satu kontribusi bermakna bisa jadi awal",
     },
     {
       label: "Streak Aktif",
@@ -244,7 +245,7 @@ export default async function DasborPage() {
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-300">Poin pekan ini</p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <p className="font-serif text-4xl font-extrabold tabular-nums">{ringkasanGagal ? "—" : ringkasan.poinMingguIni}</p>
-              <p className="font-mono text-xs text-kertas-300">{ringkasanGagal ? "data belum tersedia" : `${jumlahAktivitas} aktivitas tercatat`}</p>
+              <p className="font-mono text-xs text-kertas-300">{ringkasanGagal ? "data belum tersedia" : "poin kontribusi pekan ini"}</p>
             </div>
             <p className="mt-2 text-xs leading-5 text-kertas-300">{ringkasanGagal ? "Coba muat ulang sebentar lagi." : rincianTeks}</p>
           </div>
@@ -279,11 +280,15 @@ export default async function DasborPage() {
       </section>
 
       <section className="mt-7 border border-hitam-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-hitam-900 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hitam-200 px-4 py-4 sm:px-5">
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">Ruang untuk tumbuh</p>
-            <h2 className="mt-1 font-serif text-xl font-bold text-hitam-900">Papan kontribusi pekan ini</h2>
-            <p className="mt-1 text-xs text-hitam-500">Papan diperbarui dari kontribusi yang tercatat minggu ini.</p>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">Ruang untuk tumbuh <span aria-hidden="true">/</span> {labelPeriodeMingguan()}</p>
+            <h2 className="mt-1 font-serif text-xl font-bold text-hitam-900">Kontribusi pekan ini</h2>
+            <p className="mt-1 text-xs text-hitam-500">
+              {limaBesar.length > 0 && limaBesar.length < 5
+                ? `${limaBesar.length} kader sudah berkontribusi pekan ini.`
+                : "Apresiasi untuk gagasan dan percakapan yang menggerakkan."}
+            </p>
           </div>
           <Link
             href="/leaderboard"
@@ -342,10 +347,10 @@ export default async function DasborPage() {
                 return (
                   <li
                     key={b.userId}
-                    className={`flex items-center gap-3 border-b border-hitam-100 px-4 py-3 last:border-b-0 ${milikSaya ? "bg-gmnimerah-50" : ""}`}
+                    className={`flex items-center gap-3 border-b border-hitam-100 px-4 py-3.5 last:border-b-0 transition-colors duration-200 hover:bg-kertas-100 motion-reduce:transition-none sm:px-5 ${milikSaya ? "bg-gmnimerah-50 hover:bg-gmnimerah-50" : ""}`}
                   >
-                    <span className={`w-8 font-mono text-sm font-bold ${i < 3 ? "text-gmnimerah-600" : "text-hitam-400"}`}>
-                      {String(i + 1).padStart(2, "0")}
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center border font-mono text-sm font-bold ${i === 0 ? "border-gmnimerah-600 bg-gmnimerah-600 text-white" : i === 1 ? "border-hitam-300 bg-white text-hitam-700" : i === 2 ? "border-gmnimerah-200 bg-gmnimerah-50 text-gmnimerah-700" : "border-hitam-100 bg-kertas-100 text-hitam-400"}`}>
+                      #{i + 1}
                     </span>
                     <Link
                       href={`/profil/${b.username}`}
@@ -357,13 +362,21 @@ export default async function DasborPage() {
                         @{b.username}
                       </span>
                     </Link>
-                    <span className="font-mono text-sm font-bold text-gmnimerah-600">
+                    <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-hitam-800">
                       {b.totalPoin} pts
                     </span>
                   </li>
                 );
               })}
             </ol>
+            {user.permissions.includes("artikel.buat") && (
+              <div className="flex flex-col gap-3 border-t border-hitam-200 bg-kertas-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <p className="text-sm text-hitam-600">Papan ini merangkum kontribusi pekan berjalan. Setiap gagasan bermakna punya tempat di sini.</p>
+                <Link href="/dasbor/feed#buat-suara" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border-2 border-hitam-900 bg-hitam-900 px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors duration-200 hover:border-gmnimerah-600 hover:bg-gmnimerah-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-600 motion-reduce:transition-none">
+                  Tulis kontribusi <span aria-hidden="true">-&gt;</span>
+                </Link>
+              </div>
+            )}
           </>
         )}
       </section>
