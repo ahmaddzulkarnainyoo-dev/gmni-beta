@@ -9,7 +9,7 @@ type Props = { judul: string; ringkasan?: string | null; kategori: string; penul
 export function TombolBagikan({ judul, ringkasan, kategori, penulis, gambar, url }: Props) {
   const [terbuka, setTerbuka] = useState(false);
   const [dialogTerbuka, setDialogTerbuka] = useState(false);
-  const [nativeTersedia, setNativeTersedia] = useState(false);
+  const [nativeTersedia] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
   const [status, setStatus] = useState("");
   const pemicuRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -18,10 +18,6 @@ export function TombolBagikan({ judul, ringkasan, kategori, penulis, gambar, url
   const tutupMenu = useCallback((kembalikanFokus = true) => {
     setTerbuka(false);
     if (kembalikanFokus) window.requestAnimationFrame(() => pemicuRef.current?.focus());
-  }, []);
-
-  useEffect(() => {
-    setNativeTersedia(typeof navigator.share === "function");
   }, []);
 
   useEffect(() => {

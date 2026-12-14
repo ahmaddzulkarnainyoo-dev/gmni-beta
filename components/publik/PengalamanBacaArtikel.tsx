@@ -54,7 +54,7 @@ function bacaPreferensi(value: string | null): PreferensiBaca {
   if (!value) return PREFERENSI_AWAL;
 
   try {
-    const data = JSON.parse(value) as Partial<PreferensiBaca>;
+    const data = JSON.parse(value) as Partial<PreferensiBaca> & { gelap?: boolean };
     return {
       ukuran: data.ukuran === "kecil" || data.ukuran === "besar" ? data.ukuran : "normal",
       font: data.font === "sans" ? "sans" : "serif",
@@ -148,6 +148,7 @@ export function PengalamanBacaArtikel({
 
   useEffect(() => {
     let frame = 0;
+    const elemen = artikelRef.current;
     const hitung = () => {
       const elemen = artikelRef.current;
       if (elemen) {
@@ -170,7 +171,7 @@ export function PengalamanBacaArtikel({
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     const pengamatUkuran = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onScroll);
-    pengamatUkuran?.observe(elemen);
+    if (elemen) pengamatUkuran?.observe(elemen);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
