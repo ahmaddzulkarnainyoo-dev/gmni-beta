@@ -301,7 +301,7 @@ export function RadarDashboard({
       </section>
 
       {(error || message) && (
-        <p role={error ? "alert" : "status"} className={`border-l-4 px-4 py-3 text-sm ${error ? "border-gmnimerah-600 bg-gmnimerah-50 text-gmnimerah-800" : "border-green-700 bg-green-50 text-green-900"}`}>
+        <p role={error ? "alert" : "status"} className={`${workspace ? "radar-workspace-snackbar" : "border-l-4 px-4 py-3"} text-sm ${error ? "border-gmnimerah-600 bg-gmnimerah-50 text-gmnimerah-800" : "border-green-700 bg-green-50 text-green-900"}`}>
           {error || message}
         </p>
       )}
