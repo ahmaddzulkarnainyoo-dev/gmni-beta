@@ -37,6 +37,7 @@ export async function GET(request: Request) {
         username: true,
         fotoProfil: true,
         statusAkun: true,
+        publikKunciEnkripsi: true,
         profilTersembunyi: true,
       },
     });
@@ -55,6 +56,7 @@ export async function GET(request: Request) {
         username: target.username,
         fotoProfil: target.fotoProfil,
         statusAkun: target.statusAkun,
+        publikKunciEnkripsi: target.publikKunciEnkripsi,
       },
     });
   }
@@ -69,6 +71,8 @@ export async function GET(request: Request) {
           select: {
             id: true,
             pesanTerakhirAt: true,
+            modeBurner: true,
+            ttlAt: true,
             anggota: {
               where: { userId: { not: user.id } },
               select: {
@@ -79,11 +83,13 @@ export async function GET(request: Request) {
                     username: true,
                     fotoProfil: true,
                     statusAkun: true,
+                    publikKunciEnkripsi: true,
                   },
                 },
               },
             },
             pesan: {
+              where: { OR: [{ disappearAt: null }, { disappearAt: { gt: new Date() } }] },
               orderBy: { tanggal: "desc" },
               take: 1,
               select: {
@@ -112,8 +118,12 @@ export async function GET(request: Request) {
     );
   }
 
+  const sekarang = new Date();
+  const belumKedaluwarsa = keanggotaan.filter(
+    (a) => !a.percakapan.modeBurner || !a.percakapan.ttlAt || a.percakapan.ttlAt > sekarang,
+  );
   const percakapan = await Promise.all(
-    keanggotaan.map(async (a) => {
+    belumKedaluwarsa.map(async (a) => {
       const lawan = a.percakapan.anggota[0]?.user ?? null;
       const terakhir = a.percakapan.pesan[0] ?? null;
       const acuan = a.terakhirDibacaAt ?? a.tanggalBergabung;
@@ -129,6 +139,8 @@ export async function GET(request: Request) {
       return {
         id: a.percakapanId,
         pesanTerakhirAt: a.percakapan.pesanTerakhirAt,
+        modeBurner: a.percakapan.modeBurner,
+        ttlAt: a.percakapan.ttlAt,
         lawan,
         pesanTerakhir: terakhir,
         belumDibaca,

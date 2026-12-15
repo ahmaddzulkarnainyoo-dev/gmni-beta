@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/digest-komunitas",
       "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/pesan/cleanup",
+      "schedule": "0 0 * * *"
     }
   ]
 }

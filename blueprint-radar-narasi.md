@@ -185,6 +185,8 @@ Bahasa antarmuka menggunakan “terindikasi”, “tampak”, “perlu diperiksa
 
 ## 11. State dan Error
 
+Saat analisis Bandingkan Sumber, minimal dua artikel harus berhasil dibaca; bila kurang, laporan gagal dengan `RADAR_SUMBER_KURANG` dan tidak dikirim ke AI. Kegagalan scraping membedakan akses ditolak/terbatas, halaman hilang, rate limit, redirect berlebih, dan konten terlalu tipis melalui kode `SCRAPE_*` agar pengguna dapat mengganti sumber secara tepat.
+
 State laporan:
 
 - `PROSES` — laporan sedang dibuat;
@@ -378,6 +380,8 @@ Saat ini tombol `Mulai analisis` hanya menyembunyikan intro di halaman yang sama
 
 **Penerimaan P1:** pengguna menyelesaikan analisis tanpa menyalin artikel dan setiap keputusan sumber dapat dilacak.
 
+Jika pengambilan URL gagal, pengguna dapat memberi PDF bertesk atau TXT UTF-8 sebagai cadangan. Batas: 3 MB/file, 4 MB total, PDF maksimal 30 halaman dan teks hasil ekstrak 6.500 karakter. PDF scan/foto tanpa lapisan teks tidak didukung (belum ada OCR). File hanya diproses saat URL terkait gagal; URL asli tetap dicatat, nama file ditampilkan di laporan, dan isi unggahan tidak dianggap telah cocok/terverifikasi terhadap URL.
+
 ### Fase D - Hasil multi-view (P2)
 
 Tab hasil: `Ringkasan`, `Peta narasi`, `Tabel sumber`, `Bahasa`, `Timeline`, dan `Bukti`. Semua view memakai data laporan yang sama.
@@ -391,6 +395,13 @@ Tambahkan ekspor Markdown/JSON, disclaimer metodologis, audit trail sumber, lalu
 `P0-A landing` -> `P0-B route workspace` -> `P1 discovery bebas` -> `P2 multi-view` -> `P3 ekspor` -> `P4 QA production`.
 
 Tidak ada fase berikutnya yang dianggap selesai sebelum kriteria penerimaan fase sebelumnya terpenuhi.
+
+### Implementasi pipeline yang disetujui (2026-12-15)
+
+- P1: perjelas error scraping, cegah perbandingan dengan kurang dari dua artikel berhasil, dan dukung PDF/TXT sebagai fallback hanya saat URL gagal. File fallback tetap ditandai sebagai konten unggahan yang belum diverifikasi terhadap URL.
+- P2: deduplikasi URL setelah menghapus parameter pelacak, lalu deduplikasi isi dengan kemiripan tinggi. Pengelompokan kini membandingkan pasangan artikel dan membentuk komponen terhubung; pratinjau menyertakan kata bersama, skor Jaccard tertinggi, dan catatan bahwa hubungan transitif bukan bukti framing/koordinasi.
+- Batas P2: pengelompokan masih berbasis kosakata, dengan ambang Jaccard 0,18 dan cuplikan sampai 3.200 karakter. Sinonim/parafrasa yang tidak berbagi kosakata bisa terpisah; ambang perlu dievaluasi dengan sampel nyata sebelum dinaikkan atau diganti embedding.
+- UI yang berubah hanya keterangan metode, alasan cluster, dan jumlah duplikat agar hasil pipeline dapat dipahami; redesign UI tetap ditunda.
 
 ### QA gate
 

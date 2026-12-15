@@ -119,8 +119,8 @@ export default async function HalamanProfil({
     ),
     denganFallbackProfil(
       "daftar fokus isu",
-      () => prisma.fokusIsuKader.findMany({ where: { userId: profil.id }, select: { tag: { select: { id: true, nama: true } } } }),
-      [] as { tag: { id: string; nama: string } }[],
+      () => prisma.fokusIsuKader.findMany({ where: { userId: profil.id }, select: { tag: { select: { id: true, nama: true, slug: true } } } }),
+      [] as { tag: { id: string; nama: string; slug: string } }[],
     ),
     denganFallbackProfil(
       "streak kader",
@@ -245,6 +245,8 @@ export default async function HalamanProfil({
       id: post.id,
       tanggal: post.createdAt,
       isi: post.isi,
+      apresiasi: post._count.reaksi,
+      komentar: post._count.komentar,
       href: `/dasbor/feed?post=${encodeURIComponent(post.id)}#post-${encodeURIComponent(post.id)}`,
     })),
     ...artikel.map((item) => ({
@@ -256,6 +258,7 @@ export default async function HalamanProfil({
       href: `/artikel/${item.slug}`,
     })),
   ].sort((a, b) => b.tanggal.getTime() - a.tanggal.getTime()).slice(0, 4);
+  const tulisanUnggulan = artikel.find((item) => item.disematkan) ?? artikel[0] ?? null;
 
   // Badge publik (lazily, blueprint 8.4) — hanya untuk profil terbuka.
   await evaluasiBadgeKader(profil.id);
@@ -280,6 +283,16 @@ export default async function HalamanProfil({
     denganFallbackProfil("jumlah pembaca", () => prisma.artikel.aggregate({ where: { penulisId: profil.id, status: "TERBIT", visibilitasPenulis: "ASLI" }, _sum: { jumlahDilihat: true } }), { _sum: { jumlahDilihat: null } }),
     denganFallbackProfil("jumlah komentar artikel", () => prisma.komentar.count({ where: { penulisId: profil.id, status: "TAMPIL" } }), 0),
   ]);
+  const deskripsiBadge: Record<string, string> = {
+    ARTIKEL_FIRST: "Menerbitkan tulisan kader pertama dengan identitas terbuka.",
+    ARTIKEL_10: "Menerbitkan sepuluh tulisan kader dengan identitas terbuka.",
+    KOMENTAR_10: "Berpartisipasi melalui sepuluh komentar yang tampil.",
+    KOMENTAR_50: "Berpartisipasi melalui lima puluh komentar yang tampil.",
+    STREAK_3: "Aktif berkontribusi selama tiga hari berturut-turut.",
+    STREAK_7: "Aktif berkontribusi selama tujuh hari berturut-turut.",
+    STREAK_30: "Aktif berkontribusi selama tiga puluh hari berturut-turut.",
+    TOP_3_MINGGU: "Masuk tiga kontributor teratas pada periode mingguan ini.",
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:py-14">
@@ -304,17 +317,16 @@ export default async function HalamanProfil({
         <a href="#tulisan-kader" className="shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-600 hover:text-gmnimerah-700">Tulisan</a>
       </nav>
 
-      <section id="ringkasan-profil" aria-labelledby="judul-profil-publik" className="mt-6 flex scroll-mt-24 flex-col gap-6 border-2 border-hitam-900 bg-white p-6 shadow-[4px_4px_0_0_rgba(20,20,20,0.08)] md:flex-row md:p-8">
-        <div className="h-28 w-28 shrink-0 overflow-hidden border-2 border-hitam-900 bg-hitam-900 md:h-36 md:w-36">
+      <section id="ringkasan-profil" aria-labelledby="judul-profil-publik" className="mt-6 scroll-mt-24 overflow-hidden border-2 border-hitam-900 bg-white shadow-[5px_5px_0_0_rgba(20,20,20,0.12)]">
+        <div className="h-2 bg-gmnimerah-600" />
+        <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] md:p-8">
+        <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
+        <div className="h-24 w-24 shrink-0 overflow-hidden border-2 border-hitam-900 bg-hitam-900 shadow-[3px_3px_0_0_rgba(20,20,20,0.16)] sm:h-32 sm:w-32 md:h-36 md:w-36">
           {profil.fotoProfil ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={profil.fotoProfil}
-              alt={`Foto ${profil.namaLengkap}`}
-              className="h-full w-full object-cover"
-            />
+            <img src={profil.fotoProfil} alt={`Foto ${profil.namaLengkap}`} className="h-full w-full object-cover" />
           ) : (
-            <div className="grid h-full w-full place-items-center font-serif text-5xl font-extrabold text-white/80">
+            <div className="grid h-full w-full place-items-center bg-hitam-900 font-serif text-5xl font-extrabold text-white/80">
               {profil.namaLengkap.slice(0, 1).toUpperCase()}
             </div>
           )}
@@ -352,9 +364,11 @@ export default async function HalamanProfil({
                 {fokusIsu.map(({ tag }) => (
                   <li key={tag.id}>
                     <Link
-                      href={`/cari?q=${encodeURIComponent(tag.nama)}`}
+                      href={sesi?.permissions.includes("artikel.buat")
+                        ? `/dasbor/komunitas?isu=${encodeURIComponent(tag.slug)}`
+                        : `/cari?q=${encodeURIComponent(tag.nama)}`}
                        className="inline-flex min-h-8 items-center border border-hitam-300 bg-kertas-100 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-700 transition-colors hover:border-gmnimerah-500 hover:text-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700"
-                      aria-label={`Jelajahi isu ${tag.nama}`}
+                      aria-label={`${sesi?.permissions.includes("artikel.buat") ? "Jelajahi komunitas" : "Cari"} isu ${tag.nama}`}
                     >
                       {tag.nama}
                     </Link>
@@ -364,18 +378,23 @@ export default async function HalamanProfil({
             </div>
           )}
           {profil.bio ? (
-            <p className="mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-hitam-600">
+            <p className="mt-3 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-hitam-700">
               {profil.bio}
             </p>
           ) : (
-            <p className="mt-3 text-sm italic text-hitam-400">
-              Kader ini belum menulis bio.
+            <p className="mt-3 max-w-xl border-l-2 border-gmnimerah-500 pl-3 text-sm italic leading-relaxed text-hitam-500">
+              {pemilik ? "Ceritakan fokus dan hal yang sedang kamu perjuangkan lewat bio profil." : "Belum ada bio yang dibagikan."}
             </p>
           )}
           <p className="mt-4 font-mono text-[11px] uppercase tracking-widest text-hitam-400">
             Bergabung {fmtTanggal(profil.tanggalBergabung)}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
+            {pemilik && (
+              <Link href="/dasbor/pengaturan#profil" className="inline-flex min-h-11 items-center bg-hitam-900 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">
+                Edit profil
+              </Link>
+            )}
             {bisaDm && (
               <Link
                 href={`/dasbor/pesan?dengan=${profil.username}`}
@@ -403,11 +422,47 @@ export default async function HalamanProfil({
             <span className="font-bold text-hitam-700">{statDiikuti}</span> Mengikuti
           </p>
         </div>
+        </div>
+        {tulisanUnggulan ? (
+          <Link href={`/artikel/${tulisanUnggulan.slug}`} className="group flex min-w-0 flex-col overflow-hidden border-2 border-hitam-900 bg-kertas-100 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">
+            {tulisanUnggulan.gambarUtama ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={tulisanUnggulan.gambarUtama} alt="" className="h-36 w-full border-b-2 border-hitam-900 object-cover sm:h-40" />
+            ) : (
+              <div aria-hidden className="grid h-24 place-items-center border-b-2 border-hitam-900 bg-hitam-900 font-serif text-4xl font-extrabold text-white/80">{tulisanUnggulan.kategori.nama.slice(0, 1)}</div>
+            )}
+            <div className="flex flex-1 flex-col p-4">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">{tulisanUnggulan.disematkan ? "Tulisan pilihan" : "Karya terbaru"} · {tulisanUnggulan.kategori.nama}</p>
+              <h2 className="mt-2 font-serif text-xl font-extrabold leading-snug text-hitam-900 group-hover:text-gmnimerah-700">{tulisanUnggulan.judul}</h2>
+              {tulisanUnggulan.ringkasan && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-hitam-600">{tulisanUnggulan.ringkasan}</p>}
+              <span className="mt-auto pt-4 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-700">Baca karya <span aria-hidden>→</span></span>
+            </div>
+          </Link>
+        ) : (
+          <div className="flex min-h-36 flex-col justify-center border-2 border-dashed border-hitam-300 bg-kertas-100 p-5">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700">Ruang karya</p>
+            <p className="mt-2 font-serif text-lg font-bold text-hitam-900">Kontribusi kader akan tampil di sini.</p>
+            {pemilik && <Link href="/dasbor/tulis" className="mt-3 inline-flex min-h-10 w-fit items-center border-2 border-hitam-900 bg-white px-3 font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white">Mulai menulis</Link>}
+          </div>
+        )}
+        </div>
       </section>
 
-      <section className="mt-6 grid grid-cols-2 gap-3 border-2 border-hitam-900 bg-white p-4 sm:grid-cols-4" aria-labelledby="judul-statistik-profil">
+      <section className="mt-5 grid grid-cols-2 gap-px overflow-hidden border-2 border-hitam-900 bg-hitam-200 sm:grid-cols-4" aria-labelledby="judul-statistik-profil">
         <h2 id="judul-statistik-profil" className="sr-only">Ringkasan kontribusi</h2>
-        {[ ["Artikel terbit", statArtikel], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0], ["Komentar", statKomentar], ["Pengikut", statPengikut] ].map(([label, nilai]) => <dl key={label as string}><dt className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</dt><dd className="mt-1 font-serif text-2xl font-extrabold text-hitam-900">{nilai}</dd></dl>)}
+        {[ ["Artikel terbit", statArtikel, true], ["Dibaca", statDibaca._sum.jumlahDilihat ?? 0, true], ["Komentar", statKomentar, false], ["Pengikut", statPengikut, false] ].map(([label, nilai, menujuTulisan]) => {
+          const isi = (
+            <dl className="bg-white p-4 sm:p-5">
+              <dt className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">{label}</dt>
+              <dd className="mt-1 font-serif text-3xl font-extrabold leading-none text-hitam-900">{nilai}</dd>
+            </dl>
+          );
+          return menujuTulisan ? (
+            <Link key={label as string} href="#tulisan-kader" className="transition-colors hover:bg-kertas-100 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gmnimerah-700" aria-label={`${label}: ${nilai}. Lihat tulisan kader`}>
+              {isi}
+            </Link>
+          ) : <div key={label as string}>{isi}</div>;
+        })}
       </section>
 
       <section aria-labelledby="judul-aktivitas-terbaru" className="mt-8">
@@ -429,6 +484,16 @@ export default async function HalamanProfil({
                   {aktivitas.jenis === "suara" ? aktivitas.isi : aktivitas.judul}
                 </Link>
                 {aktivitas.jenis === "artikel" && aktivitas.ringkasan && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-hitam-600">{aktivitas.ringkasan}</p>}
+                {aktivitas.jenis === "suara" && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hitam-100 pt-3">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-hitam-500">
+                      {aktivitas.apresiasi} apresiasi <span aria-hidden>·</span> {aktivitas.komentar} komentar
+                    </p>
+                    <Link href={aktivitas.href} className="inline-flex min-h-9 items-center font-mono text-[10px] font-bold uppercase tracking-widest text-gmnimerah-700 underline underline-offset-2 hover:text-gmnimerah-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmnimerah-700">
+                      Buka percakapan <span aria-hidden className="ml-1">→</span>
+                    </Link>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -510,19 +575,21 @@ export default async function HalamanProfil({
               const label = entri?.label ?? LABEL_BADGE[b.jenisBadge] ?? b.jenisBadge;
               const gambar = entri?.gambarUrl ?? null;
               return (
-                <span
-                  key={b.id}
-                  title={`${label} — ${b.periode}`}
-                  className="flex items-center gap-1.5 border-2 border-hitam-900 bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-700"
-                >
-                  {gambar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={gambar} alt="" className="h-5 w-5 border border-hitam-900 object-cover" />
-                  ) : (
-                    <span aria-hidden className="text-gmnimerah-600">★</span>
-                  )}
-                  {label}
-                </span>
+                <article key={b.id} className="flex min-w-0 items-start gap-3 border-2 border-hitam-900 bg-white p-4 shadow-[3px_3px_0_0_rgba(20,20,20,0.1)]">
+                  <div aria-hidden className="grid h-12 w-12 shrink-0 place-items-center border border-hitam-900 bg-kertas-100">
+                    {gambar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={gambar} alt="" className="h-full w-full object-cover" />
+                    ) : <span className="font-serif text-2xl font-extrabold text-gmnimerah-600">★</span>}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900">{label}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-hitam-600">
+                      {entri?.deskripsi || deskripsiBadge[b.jenisBadge] || "Apresiasi atas kontribusi kader."}
+                    </p>
+                    <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-hitam-400">Diraih {fmtTanggal(b.tanggalDiperoleh)}</p>
+                  </div>
+                </article>
               );
             })}
           </div>

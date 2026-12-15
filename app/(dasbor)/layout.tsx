@@ -7,23 +7,23 @@ import { DasborSidebar } from "@/components/dasbor/DasborSidebar";
 import { DasborBottomNav } from "@/components/dasbor/DasborBottomNav";
 
 // Named export selain default/metadata dilarang Next 16 di layout - konstanta lokal.
-const MENU_DASBOR: Array<{ label: string; href: string }> = [
-  { label: "Ringkasan", href: "/dasbor" },
-  { label: "Feed Kader", href: "/dasbor/feed" },
-  { label: "Komunitas Isu", href: "/dasbor/komunitas" },
-  { label: "Iuran Kas", href: "/dasbor/kas" },
-  { label: "Tulis Artikel", href: "/dasbor/tulis" },
-  { label: "Tulisan Saya", href: "/dasbor/tulisan-saya" },
-  { label: "Tersimpan", href: "/dasbor/tersimpan" },
-  { label: "Pesan", href: "/dasbor/pesan" },
-  { label: "Notifikasi", href: "/dasbor/notifikasi" },
-  { label: "Pencapaian", href: "/dasbor/pencapaian" },
-  { label: "Radar Narasi", href: "/dasbor/radar" },
-  { label: "Pengaturan", href: "/dasbor/pengaturan" },
+const MENU_DASBOR: Array<{ label: string; href: string; bagian: string }> = [
+  { label: "Ringkasan", href: "/dasbor", bagian: "Ruang Kader" },
+  { label: "Feed Kader", href: "/dasbor/feed", bagian: "Ruang Kader" },
+  { label: "Komunitas Isu", href: "/dasbor/komunitas", bagian: "Ruang Kader" },
+  { label: "Iuran Kas", href: "/dasbor/kas", bagian: "Aktivitas" },
+  { label: "Pesan", href: "/dasbor/pesan", bagian: "Aktivitas" },
+  { label: "Notifikasi", href: "/dasbor/notifikasi", bagian: "Aktivitas" },
+  { label: "Tulis Artikel", href: "/dasbor/tulis", bagian: "Konten & Karya" },
+  { label: "Tulisan Saya", href: "/dasbor/tulisan-saya", bagian: "Konten & Karya" },
+  { label: "Tersimpan", href: "/dasbor/tersimpan", bagian: "Konten & Karya" },
+  { label: "Pencapaian", href: "/dasbor/pencapaian", bagian: "Konten & Karya" },
+  { label: "Radar Narasi", href: "/dasbor/radar", bagian: "Konten & Karya" },
+  { label: "Pengaturan", href: "/dasbor/pengaturan", bagian: "Akun" },
 ];
 
 /** Item menu dasbor + lencana opsional (jumlah notifikasi belum dibaca). */
-type ItemMenuDasbor = { label: string; href: string; lencana?: number };
+type ItemMenuDasbor = { label: string; href: string; bagian: string; lencana?: number };
 
 export default async function DasborLayout({
   children,
@@ -54,7 +54,11 @@ export default async function DasborLayout({
       <header className="bg-hitam-900 text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           {/* Drawer mobile (hamburger + breadcrumb) — tersembunyi di md ke atas */}
-          <DasborDrawer menu={menuDrawer} namaKader={user.name ?? "Kader"} />
+          <DasborDrawer
+            menu={menuDrawer}
+            namaKader={user.name ?? "Kader"}
+            username={user.username}
+          />
           <img
             src="/logo.png"
             alt="Lambang GMNI"

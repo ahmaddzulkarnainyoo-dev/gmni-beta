@@ -13,6 +13,7 @@ type Sumber = {
   tanggal: string | null;
   status: string;
   errorCode: string | null;
+  fileName?: string | null;
 };
 type Pola = {
   id: string;
@@ -177,7 +178,7 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
   }
 
   function unduhLaporan() {
-    const isi = `# ${isBedahBahasa ? "Bedah Bahasa & Framing" : "Radar Narasi"}: ${laporan.topik}\n\n${teksLaporan()}\n\n## Sumber\n${laporan.sumber.map((source) => `- [${source.judul || source.url}](${source.url}) — ${source.status}`).join("\n")}`;
+    const isi = `# ${isBedahBahasa ? "Bedah Bahasa & Framing" : "Radar Narasi"}: ${laporan.topik}\n\n${teksLaporan()}\n\n## Sumber\n${laporan.sumber.map((source) => `- [${source.judul || source.url}](${source.url}) — ${source.status}${source.fileName ? ` — Isi dari unggahan pengguna: ${source.fileName} (belum diverifikasi cocok dengan URL)` : ""}`).join("\n")}`;
     const blob = new Blob([isi], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -380,6 +381,7 @@ export function RadarDetail({ laporan }: { laporan: Laporan }) {
                     <span className={`font-mono text-[10px] uppercase ${source.status === "BERHASIL" ? "text-green-800" : "text-gmnimerah-700"}`}>{source.status}</span>
                   </div>
                   {source.tanggal && <p className="mt-1 text-xs text-hitam-500">{formatTanggal(source.tanggal)}</p>}
+                  {source.fileName && <p className="mt-2 border-l-2 border-[#c49a55] bg-kertas-100 px-3 py-2 text-xs leading-5 text-hitam-700">Isi artikel diambil dari file unggahan: <strong>{source.fileName}</strong>. Kesesuaian isi file dengan artikel pada URL belum diverifikasi.</p>}
                   {source.ringkasan && <p className="mt-2 max-w-3xl text-sm leading-6 text-hitam-700">{source.ringkasan}</p>}
                   {source.status !== "BERHASIL" && <p className="mt-2 text-sm text-gmnimerah-700">{pesanRadar(source.errorCode)}</p>}
                 </li>

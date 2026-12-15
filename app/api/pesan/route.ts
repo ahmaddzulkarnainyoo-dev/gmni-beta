@@ -156,11 +156,24 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as BodyKirim;
+  if (body.disappearAt !== undefined && typeof body.disappearAt !== "string") {
+    return NextResponse.json({ error: "Format waktu pesan sementara tidak valid." }, { status: 400 });
+  }
   const isi = body.isi?.trim() ?? "";
   const ciphertext = body.enkripsiCiphertext?.trim() ?? "";
   const nonce = body.enkripsiNonce?.trim() ?? "";
   const algoritma = body.enkripsiAlgoritma ?? AlgoritmaEnkripsi.NONE;
   const disappearAt = body.disappearAt ? new Date(body.disappearAt) : null;
+
+  if (
+    body.disappearAt !== undefined &&
+    (!disappearAt || Number.isNaN(disappearAt.getTime()) || disappearAt <= new Date() || disappearAt.getTime() > Date.now() + 7 * 24 * 60 * 60_000)
+  ) {
+    return NextResponse.json(
+      { error: "Waktu pesan sementara harus berada dalam 7 hari ke depan." },
+      { status: 400 },
+    );
+  }
 
   if (!isi && !ciphertext) {
     return NextResponse.json(

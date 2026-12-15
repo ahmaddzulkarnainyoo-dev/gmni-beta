@@ -17,8 +17,9 @@ import {
 type PesanItem = {
   id: string;
   isi: string;
-  status: "TERKIRIM" | "DIBACA" | "DIHAPUS";
+  status: "TERKIRIM" | "DIBACA" | "DIHAPUS" | "GAGAL";
   tanggal: string;
+  disappearAt?: string | null;
   pengirimId: string;
   pengirim: { id: string; namaLengkap: string; username: string };
   nonce?: string | null;
@@ -33,9 +34,6 @@ type Lawan = {
   fotoProfil: string | null;
   statusAkun: string;
   publikKunciEnkripsi?: string | null;
-  modeBurner?: boolean;
-  ttlAt?: string | null;
-  burnAfterRead?: boolean;
 };
 
 export type RoomItem = {
@@ -44,6 +42,8 @@ export type RoomItem = {
   lawan: Lawan | null;
   pesanTerakhir: { isi: string; tanggal: string; pengirimId: string } | null;
   belumDibaca: number;
+  modeBurner?: boolean;
+  ttlAt?: string | null;
   diblokir?: boolean;
 };
 
@@ -63,15 +63,17 @@ const AWALAN_TEMP = "baru:";
 
 function gabungPesan(lama: PesanItem[], tambahan: PesanItem[]): PesanItem[] {
   const ganti = new Map<string, PesanItem>();
-  const baru: PesanItem[] = [];
   for (const p of tambahan) {
     const [idAsli, penanda] = p.id.split("|ganti:");
     if (penanda) ganti.set(penanda, { ...p, id: idAsli });
-    else baru.push(p);
+    else ganti.set(p.id, p);
   }
-  const hasil = lama.map((p) => ganti.get(p.id) ?? p);
+  const hasil = lama
+    .filter((p) => !p.disappearAt || new Date(p.disappearAt).getTime() > Date.now())
+    .map((p) => ganti.get(p.id) ?? p);
   const ada = new Set(hasil.map((p) => p.id));
-  for (const p of baru) {
+  for (const p of tambahan) {
+    if (p.id.includes("|ganti:")) continue;
     if (!ada.has(p.id)) {
       hasil.push(p);
       ada.add(p.id);
@@ -129,7 +131,6 @@ export function RuangObrolan({
   const [burnerMenyimpan, setBurnerMenyimpan] = useState(false);
   const [burnerMode, setBurnerMode] = useState(false);
   const [burnerTtl, setBurnerTtl] = useState("");
-  const [burnerBurnAfterRead, setBurnerBurnAfterRead] = useState(false);
   const cursorRef = useRef<string | null>(null);
   const aktifRef = useRef<string | null>(null);
   const roomRef = useRef<RoomItem[]>(awal);
@@ -176,16 +177,19 @@ export function RuangObrolan({
         return;
       }
       // Ambil semua versi kunci dari server.
-      const daftarKunci = await ambilSemuaVersiKunci(aktifId);
-      if (!aktif) return;
-      const userIdLokal = userId;
-
-      // Unwrap setiap versi dengan kunci privat pengguna.
-      const mapBaru = await unwrapSemuaVersiKunci(userIdLokal, daftarKunci);
-
-      if (aktif) {
-        setKunciVersiMap(mapBaru);
-        kunciVersiRef.current = mapBaru;
+      try {
+        const daftarKunci = await ambilSemuaVersiKunci(aktifId);
+        if (!aktif) return;
+        const mapBaru = await unwrapSemuaVersiKunci(userId, daftarKunci);
+        if (aktif) {
+          setKunciVersiMap(mapBaru);
+          kunciVersiRef.current = mapBaru;
+        }
+      } catch (error) {
+        if (!aktif) return;
+        setKunciVersiMap(new Map());
+        kunciVersiRef.current = new Map();
+        console.error("[pesan] Kunci percakapan tidak dapat dibuka:", error);
       }
     })();
     return () => {
@@ -215,9 +219,10 @@ export function RuangObrolan({
       const res = await fetch(url);
       if (!res.ok) {
         // Jangan telan kegagalan sebagai "Belum ada pesan" - tampilkan banner.
-        if (!polling) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!polling || res.status === 410) {
           setPesan([]);
-          setErorRiwayat("Riwayat percakapan gagal dimuat. Coba lagi sebentar.");
+          setErorRiwayat(data.error ?? `Riwayat gagal dimuat (HTTP ${res.status}). Coba lagi sebentar.`);
         }
         return;
       }
@@ -254,7 +259,10 @@ export function RuangObrolan({
       setErorDaftar(null);
       // Merge, bukan replace penuh: room sementara "baru:" jangan sampai
       // hilang digulung polling 10 detik (penyebab panel kanan kosong).
-      const { hasil, tempKeAsli } = gabungRoom(roomRef.current, data.percakapan);
+      const belumKedaluwarsa = data.percakapan.filter(
+        (item) => !item.modeBurner || !item.ttlAt || new Date(item.ttlAt) > new Date(),
+      );
+      const { hasil, tempKeAsli } = gabungRoom(roomRef.current, belumKedaluwarsa);
       roomRef.current = hasil;
       setRoom(hasil);
       const aktif = aktifRef.current;
@@ -342,8 +350,9 @@ export function RuangObrolan({
   // Fase 3: buka/tutup dialog pengaturan burner
   function handleBukaPengaturanBurner() {
     if (!lawanAktif) return;
-    setBurnerMode(lawanAktif.modeBurner ?? false);
-    const tanggal = lawanAktif.ttlAt ? new Date(lawanAktif.ttlAt) : null;
+    const roomAktif = room.find((item) => item.id === aktifId);
+    setBurnerMode(roomAktif?.modeBurner ?? false);
+    const tanggal = roomAktif?.ttlAt ? new Date(roomAktif.ttlAt) : null;
     const tanggalLokal =
       tanggal && !Number.isNaN(tanggal.getTime())
         ? new Date(tanggal.getTime() - tanggal.getTimezoneOffset() * 60_000)
@@ -351,19 +360,21 @@ export function RuangObrolan({
             .slice(0, 16)
         : "";
     setBurnerTtl(tanggalLokal);
-    setBurnerBurnAfterRead(lawanAktif.burnAfterRead ?? false);
     setBukaPengaturanBurner(true);
   }
 
   async function handleSimpanPengaturanBurner() {
     if (!aktifId) return;
-    const ttl = burnerTtl ? new Date(burnerTtl).toISOString() : undefined;
+    const ttl = burnerTtl ? new Date(burnerTtl) : null;
+    if (burnerMode && (!ttl || Number.isNaN(ttl.getTime()) || ttl <= new Date())) {
+      setErorRiwayat("Pilih waktu kedaluwarsa di masa depan untuk mengaktifkan Burner.");
+      return;
+    }
     setBurnerMenyimpan(true);
     try {
       await setBurnerRoom(aktifId, {
         modeBurner: burnerMode,
-        ttlAt: ttl,
-        burnAfterRead: burnerBurnAfterRead,
+        ttlAt: burnerMode ? ttl?.toISOString() ?? "" : "",
       });
       await muatDaftar();
       setBukaPengaturanBurner(false);
@@ -488,12 +499,13 @@ export function RuangObrolan({
     })();
   }, [denganUsername, handleMulaiBaru, muatDaftar]);
 
-  const lawanAktif = room.find((r) => r.id === aktifId)?.lawan ?? null;
-  const diblokirAktif = room.find((r) => r.id === aktifId)?.diblokir ?? false;
+  const roomAktif = room.find((r) => r.id === aktifId);
+  const lawanAktif = roomAktif?.lawan ?? null;
+  const diblokirAktif = roomAktif?.diblokir ?? false;
   const aktifBaru = aktifId?.startsWith(AWALAN_TEMP) === true;
 
   return (
-    <div className="flex flex-col gap-4 md:flex-row">
+    <div className="flex flex-col gap-4 md:h-[calc(100dvh-8rem)] md:min-h-[34rem] md:flex-row">
       <DaftarPercakapan
         room={room}
         aktifId={aktifId}
@@ -505,94 +517,7 @@ export function RuangObrolan({
         memuat={memuatDaftarAwal}
         onCobaLagi={() => void muatDaftar()}
       />
-      <div className={`flex-1 ${aktifId === null ? "hidden md:block" : "block"}`}>
-        {/* Dialog pengaturan burner (Fase 3) */}
-        {bukaPengaturanBurner && lawanAktif && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-            <div
-              aria-hidden
-              onClick={handleTutupPengaturanBurner}
-              className="absolute inset-0 bg-hitam-900/70"
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              className="relative w-full max-w-sm border-2 border-hitam-900 bg-kertas-50 shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b-2 border-hitam-900 bg-hitam-900 px-4 py-2.5 text-white">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em]">
-                  Pengaturan Burner Room
-                </p>
-                <button
-                  type="button"
-                  aria-label="Tutup dialog"
-                  onClick={handleTutupPengaturanBurner}
-                  className="flex min-h-8 min-w-8 items-center justify-center border border-white/30 font-mono text-sm transition-colors hover:border-gmnimerah-400 hover:text-gmnimerah-400"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="px-5 py-5 space-y-4">
-                <p className="font-serif text-base font-bold text-hitam-900">
-                  Burner Room
-                </p>
-                <p className="text-sm text-hitam-700">
-                  Room akan self-destruct setelah waktu yang ditentukan. Semua
-                  jejak pesan akan dihapus dari server.
-                </p>
-                <label className="flex items-center gap-2 text-sm font-sans text-hitam-900">
-                  <input
-                    type="checkbox"
-                    checked={burnerMode}
-                    onChange={(e) => setBurnerMode(e.target.checked)}
-                    className="rounded border-hitam-900 text-hitam-900 focus:ring-hitam-900"
-                  />
-                  Aktifkan mode burner
-                </label>
-                {burnerMode && (
-                  <>
-                    <label className="block text-xs font-mono uppercase tracking-widest text-hitam-500">
-                      Kedaluwarsa (ttlAt)
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={burnerTtl}
-                      onChange={(e) => setBurnerTtl(e.target.value)}
-                      className="w-full border-2 border-hitam-900 bg-kertas-100 px-3 py-2 text-sm text-hitam-900 outline-none focus:border-gmnimerah-500"
-                    />
-                    <label className="flex items-center gap-2 text-sm font-sans text-hitam-900 mt-3">
-                      <input
-                        type="checkbox"
-                        checked={burnerBurnAfterRead}
-                        onChange={(e) =>
-                          setBurnerBurnAfterRead(e.target.checked)
-                        }
-                        className="rounded border-hitam-900 text-hitam-900 focus:ring-hitam-900"
-                      />
-                      Hapus pesan setelah dibaca (burn after read)
-                    </label>
-                  </>
-                )}
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={handleTutupPengaturanBurner}
-                    className="min-h-10 border border-hitam-900 px-4 py-2 font-sans text-xs font-bold uppercase tracking-widest text-hitam-900 transition-colors hover:bg-hitam-900 hover:text-white"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSimpanPengaturanBurner}
-                    className="min-h-10 border-2 border-gmnimerah-500 bg-gmnimerah-500 px-4 py-2 font-sans text-xs font-bold uppercase tracking-widest text-white hover:bg-gmnimerah-600 transition-colors"
-                  >
-                    Simpan
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+      <div className={`min-w-0 flex-1 ${aktifId === null ? "hidden md:block" : "block"}`}>
         {aktifBaru ? (
           <MulaiPercakapanBaru
             aktifId={aktifId as string}
@@ -609,20 +534,18 @@ export function RuangObrolan({
           <div className="flex flex-col h-full">
             {e2eeSiap && lawanAktif && (
               <div className="flex gap-2 p-3 border-b-2 border-hitam-900 bg-kertas-50">
-                <button
-                  type="button"
-                  onClick={() => void handleRotasiKunci()}
-                  disabled={rotasiMemuat}
-                  className="flex-1 border-2 border-hitam-900 bg-white px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-hitam-900 hover:bg-hitam-900 hover:text-white transition-colors disabled:opacity-50"
-                >
-                  {rotasiMemuat ? "Memutar kunci…" : "Putar Kunci (Forward Secrecy)"}
-                </button>
+                <div className="min-w-0 flex-1">
+                  <button type="button" onClick={() => void handleRotasiKunci()} disabled={rotasiMemuat} className="w-full rounded-lg border border-hitam-200 bg-white px-3 py-2 text-xs font-semibold text-hitam-800 transition-colors hover:border-hitam-400 disabled:opacity-50">
+                    {rotasiMemuat ? "Memutar kunci…" : "Rotasi kunci"}
+                  </button>
+                  <p className="mt-1 px-1 text-[11px] text-hitam-500">Kunci baru untuk pesan berikutnya; pesan lama tetap ada.</p>
+                </div>
                 <button
                   type="button"
                   onClick={handleBukaPengaturanBurner}
-                  className="flex-1 border-2 border-gmnimerah-500 bg-white px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-gmnimerah-600 hover:bg-gmnimerah-500 hover:text-white transition-colors disabled:opacity-50"
+                  className="self-start rounded-lg border border-gmnimerah-200 bg-white px-3 py-2 text-xs font-semibold text-gmnimerah-600 transition-colors hover:bg-gmnimerah-50 disabled:opacity-50"
                 >
-                  Pengaturan Burner
+                  Atur pesan sementara
                 </button>
               </div>
             )}
@@ -638,6 +561,8 @@ export function RuangObrolan({
               onKembali={() => setAktifId(null)}
               kunciVersiMap={kunciVersiMap}
               kunciAes={kunciAes}
+              modeBurner={roomAktif?.modeBurner ?? false}
+              burnerTtlAt={roomAktif?.ttlAt}
             />
             {lawanAktif && (
               <VerifikasiSafety
@@ -667,6 +592,9 @@ export function RuangObrolan({
                   >
                     Pengaturan pesan sementara
                   </h2>
+                  <p className="mt-2 text-sm text-hitam-600">
+                    Saat kedaluwarsa, room disembunyikan dan tidak bisa dibuka lagi. Penghapusan permanen dari server dapat tertunda hingga sekitar 25 jam; tangkapan layar atau salinan offline tetap mungkin ada.
+                  </p>
                   <label className="mt-4 flex items-center gap-3 text-sm text-hitam-700">
                     <input
                       type="checkbox"
@@ -684,19 +612,12 @@ export function RuangObrolan({
                       className="mt-1 block w-full border border-hitam-300 px-3 py-2"
                     />
                     <span className="mt-1 block text-xs text-hitam-500">
-                      Kosongkan jika tidak ingin mengubah batas waktu yang sudah disetel.
+                      Tentukan tanggal dan waktu kedaluwarsa. Mematikan Burner menghapus batas waktunya.
                     </span>
                   </label>
-                  <label className="mt-4 flex items-center gap-3 text-sm text-hitam-700">
-                    <input
-                      type="checkbox"
-                      checked={burnerBurnAfterRead}
-                      onChange={(event) =>
-                        setBurnerBurnAfterRead(event.target.checked)
-                      }
-                    />
-                    Hapus setelah dibaca
-                  </label>
+                  <p className="mt-3 text-xs text-hitam-500">
+                    Penghapusan setelah dibaca belum tersedia. Gunakan timer per pesan untuk masa simpan lebih singkat.
+                  </p>
                   <div className="mt-6 flex justify-end gap-2">
                     <button
                       type="button"
@@ -756,12 +677,12 @@ function MulaiPercakapanBaru({
         error?: string;
       };
       if (!res.ok || !data.ok || !data.percakapanId) {
-        setEror(data.error ?? "Gagal memulai percakapan.");
-        return;
+        throw new Error(data.error ?? "Gagal memulai percakapan.");
       }
       onSiap(data.percakapanId);
-    } catch {
-      setEror("Tidak dapat menghubungi server.");
+    } catch (error) {
+      setEror(error instanceof Error ? error.message : "Tidak dapat menghubungi server.");
+      throw error;
     }
   }
 
@@ -784,7 +705,7 @@ function MulaiPercakapanBaru({
         onTerkirim={(p) => {
           if (!p.id.startsWith("optimis-")) return;
           setPesanLokal((lama) => gabungPesan(lama, [p]));
-          void kirimPertama(p.isi);
+          return p.status === "GAGAL" ? undefined : kirimPertama(p.isi);
         }}
         onKembali={onKembali}
       />

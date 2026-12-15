@@ -30,6 +30,8 @@ export default async function HalamanPesan({
           select: {
             id: true,
             pesanTerakhirAt: true,
+            modeBurner: true,
+            ttlAt: true,
             anggota: {
               where: { userId: { not: user.id } },
               select: {
@@ -46,6 +48,7 @@ export default async function HalamanPesan({
               },
             },
             pesan: {
+              where: { OR: [{ disappearAt: null }, { disappearAt: { gt: new Date() } }] },
               orderBy: { tanggal: "desc" },
               take: 1,
               select: {
@@ -67,7 +70,9 @@ export default async function HalamanPesan({
   let awal;
   try {
     awal = await Promise.all(
-      keanggotaan.map(async (a) => {
+      keanggotaan
+        .filter((a) => !a.percakapan.modeBurner || !a.percakapan.ttlAt || a.percakapan.ttlAt > new Date())
+        .map(async (a) => {
         const lawan = a.percakapan.anggota[0]?.user ?? null;
         const terakhir = a.percakapan.pesan[0] ?? null;
         const acuan = a.terakhirDibacaAt ?? a.tanggalBergabung;
@@ -83,6 +88,8 @@ export default async function HalamanPesan({
         return {
       id: a.percakapanId,
           pesanTerakhirAt: a.percakapan.pesanTerakhirAt?.toISOString() ?? null,
+          modeBurner: a.percakapan.modeBurner,
+          ttlAt: a.percakapan.ttlAt?.toISOString() ?? null,
           lawan,
           pesanTerakhir: terakhir
             ? {
@@ -116,18 +123,9 @@ function HalamanPesanDenganShell({
   awal: RoomItem[];
 }) {
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="border-b-2 border-hitam-900 pb-3">
-        <h1 className="font-serif text-2xl font-extrabold text-hitam-900 md:text-3xl">
-          Pesan Kader
-        </h1>
-        <p className="mt-1 text-sm text-hitam-500">
-          Obrolan langsung 1-on-1 antar kader - privat, bukan untuk publik.
-        </p>
-      </div>
-      <div className="mt-6">
-        <RuangObrolan userId={userId} awal={awal} denganUsername={dengan} />
-      </div>
+    <div className="w-full">
+      <h1 className="sr-only">Pesan pribadi antar kader</h1>
+      <RuangObrolan userId={userId} awal={awal} denganUsername={dengan} />
     </div>
   );
 }

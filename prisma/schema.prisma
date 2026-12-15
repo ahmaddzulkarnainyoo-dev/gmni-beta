@@ -1290,6 +1290,7 @@ model RadarSumber {
   laporanId String
   url       String           @db.Text
   judul     String?          @db.Text
+  fileName  String?          @db.VarChar(180)
   ringkasan String?          @db.Text
   tanggal   DateTime?
   status    StatusRadarSumber

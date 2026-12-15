@@ -50,7 +50,7 @@ export async function generateRsaKeyPair(): Promise<CryptoKeyPair> {
       hash: "SHA-256",
     },
     true,
-    ["encrypt", "decrypt"],
+    ["encrypt", "decrypt", "unwrapKey"],
   );
 }
 
@@ -164,6 +164,7 @@ export async function importPrivateKeyJwk(
   jwkB64: string,
 ): Promise<CryptoKey> {
   const jwk = JSON.parse(atob(jwkB64)) as JsonWebKey;
+  jwk.key_ops = ["decrypt", "unwrapKey"];
   return crypto.subtle.importKey(
     "jwk",
     jwk,

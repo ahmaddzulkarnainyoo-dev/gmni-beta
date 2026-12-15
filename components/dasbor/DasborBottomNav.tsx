@@ -41,7 +41,7 @@ export function DasborBottomNav({
   const hrefProfil = username ? `/profil/${username}` : "/dasbor/pengaturan";
   const halamanEditor = pathname === "/dasbor/tulis";
 
-  if (halamanEditor) return null;
+  if (halamanEditor || pathname.startsWith("/dasbor/pesan")) return null;
 
   return (
     <nav

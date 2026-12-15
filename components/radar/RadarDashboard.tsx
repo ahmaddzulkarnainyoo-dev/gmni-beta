@@ -39,8 +39,8 @@ const STATUS: Record<string, string> = {
 };
 type Mode = "BEDAH_BAHASA" | "BANDINGKAN_SUMBER";
 type DiscoveredSource = { title: string; url: string; publishedAt: string | null; source: string | null };
-type ClusterPreview = { id: string; label: string; keywords: string[]; sourceUrls: string[] };
-type ClusterSource = { url: string; title: string; date: string | null; index: number };
+type ClusterPreview = { id: string; label: string; keywords: string[]; sourceUrls: string[]; reason?: string };
+type ClusterSource = { url: string; title: string; date: string | null; index: number; fileName?: string | null };
 type ClusterFailure = { url: string; errorCode: string };
 type EvidenceView = "cluster" | "table" | "timeline";
 
@@ -92,6 +92,8 @@ export function RadarDashboard({
   const [clusters, setClusters] = useState<ClusterPreview[]>([]);
   const [clusterSources, setClusterSources] = useState<ClusterSource[]>([]);
   const [clusterFailures, setClusterFailures] = useState<ClusterFailure[]>([]);
+  const [duplicatesRemoved, setDuplicatesRemoved] = useState(0);
+  const [uploadedFiles, setUploadedFiles] = useState<Record<string, File>>({});
   const [evidenceView, setEvidenceView] = useState<EvidenceView>("cluster");
 
   const jumlahSelesai = laporan.filter((item) => item.status === "SELESAI").length;
@@ -112,14 +114,30 @@ export function RadarDashboard({
     return `${item.title} ${item.source ?? ""} ${item.url}`.toLowerCase().includes(needle);
   });
 
+  function formDenganUnggahan(extra: Record<string, unknown> = {}) {
+    const form = new FormData();
+    let uploadIndex = 0;
+    const uploads = uniqueUrls.flatMap((url) => {
+      const file = uploadedFiles[url];
+      if (!file) return [];
+      const fileKey = `upload-${uploadIndex++}`;
+      form.append(fileKey, file);
+      return [{ url, fileKey }];
+    });
+    form.append("urls", JSON.stringify(uniqueUrls));
+    form.append("uploads", JSON.stringify(uploads));
+    for (const [key, value] of Object.entries(extra)) if (value !== undefined) form.append(key, typeof value === "string" ? value : JSON.stringify(value));
+    return form;
+  }
+
   async function susunCluster() {
     if (uniqueUrls.length < 2) { setError("Pilih minimal dua sumber sebelum menyusun cluster."); return; }
     setClustering(true); setError(""); setMessage("Membaca sumber dan menyusun cluster awal…");
     try {
-      const response = await fetch("/api/radar/cluster", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ urls: uniqueUrls }) });
-      const data = await response.json() as { clusters?: ClusterPreview[]; sources?: ClusterSource[]; failed?: ClusterFailure[]; error?: string };
+      const response = await fetch("/api/radar/cluster", { method: "POST", body: formDenganUnggahan() });
+      const data = await response.json() as { clusters?: ClusterPreview[]; sources?: ClusterSource[]; failed?: ClusterFailure[]; duplicatesRemoved?: number; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Cluster belum dapat disusun.");
-      setClusters(data.clusters ?? []); setClusterSources(data.sources ?? []); setClusterFailures(data.failed ?? []); setEvidenceView("cluster"); setMessage("Cluster awal selesai. Periksa sumbernya sebelum menjalankan analisis AI.");
+      setClusters(data.clusters ?? []); setClusterSources(data.sources ?? []); setClusterFailures(data.failed ?? []); setDuplicatesRemoved(data.duplicatesRemoved ?? 0); setEvidenceView("cluster"); setMessage("Cluster awal selesai. Periksa sumbernya sebelum menjalankan analisis AI.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Cluster belum dapat disusun."); setMessage(""); }
     finally { setClustering(false); }
   }
@@ -188,8 +206,7 @@ export function RadarDashboard({
     try {
       const response = await fetch("/api/radar", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode, topik, urls, previewClusters: mode === "BANDINGKAN_SUMBER" ? clusters : undefined }),
+        body: formDenganUnggahan({ mode, topik, previewClusters: mode === "BANDINGKAN_SUMBER" ? clusters : undefined }),
       });
       const data = await response.json() as { id?: string; error?: string };
       if (!response.ok || !data.id) throw new Error(data.error ?? "Analisis gagal dibuat.");
@@ -362,7 +379,7 @@ export function RadarDashboard({
             </section>
           )}
           {mode === "BANDINGKAN_SUMBER" && uniqueUrls.length >= 2 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-hitam-200 bg-white p-3"><div><p className="font-semibold text-hitam-900">Tahap berikutnya: bentuk peta narasi</p><p className="mt-1 text-xs text-hitam-600">Artikel dibaca, dinormalisasi, lalu dikelompokkan berdasarkan kemiripan kata.</p></div><button type="button" onClick={susunCluster} disabled={clustering} className="min-h-10 rounded-full border border-hitam-900 px-4 text-sm font-semibold text-hitam-900 hover:bg-kertas-100 disabled:opacity-50">{clustering ? "Menyusun…" : "Susun cluster awal"}</button></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-hitam-200 bg-white p-3"><div><p className="font-semibold text-hitam-900">Tahap berikutnya: bentuk peta narasi</p><p className="mt-1 text-xs text-hitam-600">URL dan isi duplikat disaring, lalu artikel dikelompokkan dari kemiripan kosakata yang terukur. Hubungan cluster tidak membuktikan koordinasi.</p></div><button type="button" onClick={susunCluster} disabled={clustering} className="min-h-10 rounded-full border border-hitam-900 px-4 text-sm font-semibold text-hitam-900 hover:bg-kertas-100 disabled:opacity-50">{clustering ? "Menyusun…" : "Susun cluster awal"}</button></div>
           )}
           {clusters.length > 0 && mode === "BANDINGKAN_SUMBER" && (
             <section aria-label="Pratinjau cluster narasi" className="border border-hitam-900 bg-hitam-900 p-4 text-white">
@@ -370,23 +387,44 @@ export function RadarDashboard({
                 <div><p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#c49a55]">Tahap 03 / cluster</p><h3 className="mt-1 font-serif text-xl">Peta narasi awal</h3></div>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-white/60">{clusters.length} cluster · {clusterSources.length} sumber</span>
               </div>
+              {duplicatesRemoved > 0 && <p className="mt-3 text-xs text-white/65">{duplicatesRemoved} artikel duplikat dikeluarkan agar tidak dihitung berulang.</p>}
               {clusterFailures.length > 0 && <p role="alert" className="mt-3 border-l-2 border-red-300 bg-red-950/40 px-3 py-2 text-xs leading-5 text-red-100">{clusterFailures.length} sumber tidak masuk peta karena gagal dibaca. Periksa URL sebelum melanjutkan.</p>}
               <div className="mt-4 flex flex-wrap gap-1 border-b border-white/15 pb-2" role="tablist" aria-label="Cara melihat bukti">
                 {([["cluster", "Peta cluster"], ["table", "Tabel sumber"], ["timeline", "Linimasa"]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={evidenceView === value} onClick={() => setEvidenceView(value)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${evidenceView === value ? "bg-[#c49a55] text-hitam-900" : "text-white/70 hover:bg-white/10"}`}>{label}</button>)}
               </div>
-              {evidenceView === "cluster" && <div className="mt-3 grid gap-2 sm:grid-cols-2">{clusters.map((cluster) => <div key={cluster.id} className="border border-white/15 bg-white/5 p-3"><p className="font-semibold text-[#c49a55]">{cluster.label}</p><p className="mt-1 text-xs text-white/75">{cluster.sourceUrls.length} sumber · {cluster.keywords.slice(0, 5).join(" · ") || "belum ada kata kunci"}</p><div className="mt-2 h-1 overflow-hidden bg-white/10"><div className="h-full bg-[#c49a55]" style={{ width: `${Math.min(100, Math.max(18, cluster.sourceUrls.length / Math.max(1, clusterSources.length) * 100))}%` }} /></div></div>)}</div>}
-              {evidenceView === "table" && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-xs"><thead className="border-b border-white/20 text-white/55"><tr><th className="py-2 pr-3 font-mono font-normal uppercase tracking-wider">Sumber</th><th className="py-2 pr-3 font-mono font-normal uppercase tracking-wider">Tanggal</th><th className="py-2 font-mono font-normal uppercase tracking-wider">URL</th></tr></thead><tbody className="divide-y divide-white/10">{clusterSources.map((source) => <tr key={source.url}><td className="py-2 pr-3 font-medium text-white/90">{source.title}</td><td className="py-2 pr-3 text-white/65">{source.date ? tanggal(source.date) : "—"}</td><td className="max-w-[12rem] truncate py-2 text-white/50">{source.url}</td></tr>)}</tbody></table></div>}
+              {evidenceView === "cluster" && <div className="mt-3 grid gap-2 sm:grid-cols-2">{clusters.map((cluster) => <div key={cluster.id} className="border border-white/15 bg-white/5 p-3"><p className="font-semibold text-[#c49a55]">{cluster.label}</p><p className="mt-1 text-xs text-white/75">{cluster.sourceUrls.length} sumber · {cluster.keywords.slice(0, 5).join(" · ") || "belum ada kata kunci"}</p><p className="mt-2 text-xs leading-5 text-white/60">{cluster.reason}</p><div className="mt-2 h-1 overflow-hidden bg-white/10"><div className="h-full bg-[#c49a55]" style={{ width: `${Math.min(100, Math.max(18, cluster.sourceUrls.length / Math.max(1, clusterSources.length) * 100))}%` }} /></div></div>)}</div>}
+              {evidenceView === "table" && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-xs"><thead className="border-b border-white/20 text-white/55"><tr><th className="py-2 pr-3 font-mono font-normal uppercase tracking-wider">Sumber</th><th className="py-2 pr-3 font-mono font-normal uppercase tracking-wider">Tanggal</th><th className="py-2 font-mono font-normal uppercase tracking-wider">URL</th></tr></thead><tbody className="divide-y divide-white/10">{clusterSources.map((source) => <tr key={source.url}><td className="py-2 pr-3 font-medium text-white/90">{source.title}{source.fileName && <span className="mt-1 block text-[10px] font-normal text-[#c49a55]">Dari file unggahan: {source.fileName} · belum diverifikasi terhadap URL</span>}</td><td className="py-2 pr-3 text-white/65">{source.date ? tanggal(source.date) : "—"}</td><td className="max-w-[12rem] truncate py-2 text-white/50">{source.url}</td></tr>)}</tbody></table></div>}
               {evidenceView === "timeline" && <ol className="mt-3 space-y-3 border-l border-[#c49a55]/60 pl-4">{[...clusterSources].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).map((source) => <li key={source.url} className="relative"><span className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-[#c49a55]" /><p className="font-mono text-[10px] text-[#c49a55]">{source.date ? tanggal(source.date) : "Tanggal tidak tersedia"}</p><p className="mt-1 text-sm text-white/85">{source.title}</p></li>)}</ol>}
               <p className="mt-4 border-t border-white/15 pt-3 text-[11px] leading-5 text-white/60">Peta ini adalah alat eksplorasi berbasis kemiripan kosakata, bukan bukti koordinasi, bot, atau niat. Buka artikel asal sebelum menarik kesimpulan.</p>
             </section>
           )}
-          <label className="block text-sm font-semibold text-hitam-800">
-            {mode === "BEDAH_BAHASA" ? "URL artikel" : "Sumber terpilih (opsional diedit manual)"}
-            <textarea required={mode === "BEDAH_BAHASA"} rows={mode === "BEDAH_BAHASA" ? 3 : 5} value={urlsText} onChange={(event) => { setUrlsText(event.target.value); setClusters([]); }} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={mode === "BEDAH_BAHASA" ? "https://media.id/berita-yang-ingin-dibaca" : "Sumber akan muncul otomatis setelah kamu menarik berita…"} />
+          <div className="block text-sm font-semibold text-hitam-800">
+            <label id="radar-urls-label" htmlFor="radar-urls">{mode === "BEDAH_BAHASA" ? "URL artikel" : "Sumber terpilih (opsional diedit manual)"}</label>
+            <textarea id="radar-urls" aria-labelledby="radar-urls-label" required={mode === "BEDAH_BAHASA"} rows={mode === "BEDAH_BAHASA" ? 3 : 5} value={urlsText} onChange={(event) => { setUrlsText(event.target.value); setClusters([]); }} className="mt-1 w-full border border-hitam-300 bg-white px-3 py-2 font-mono text-xs text-hitam-900 outline-none focus:border-gmnimerah-600" placeholder={mode === "BEDAH_BAHASA" ? "https://media.id/berita-yang-ingin-dibaca" : "Sumber akan muncul otomatis setelah kamu menarik berita…"} />
             <span className="mt-1 block font-normal text-hitam-500">
               {mode === "BEDAH_BAHASA" ? `${Math.min(jumlahUrl, 1)}/1 artikel` : `${jumlahUrl}/10 artikel · minimal 2`}
               {" · "}Gunakan halaman web publik yang bisa dibaca tanpa login.
             </span>
+            {uniqueUrls.length > 0 && (
+              <div className="mt-3 space-y-3 border border-hitam-200 bg-kertas-100 p-3">
+                <div><p className="text-sm font-semibold text-hitam-900">Jika artikel gagal dibaca</p><p className="mt-1 text-xs leading-5 text-hitam-600">Unggah salinan artikel untuk dipakai hanya sebagai cadangan. Simpan halaman berita sebagai PDF (Ctrl+P → Simpan sebagai PDF), atau unggah teks polos .txt. Maksimal 3 MB per file, 4 MB total, 30 halaman; PDF harus memiliki teks yang bisa diseleksi. PDF hasil scan/foto belum didukung.</p></div>
+                {uniqueUrls.map((url) => (
+                  <div key={url} className="block border-t border-hitam-200 pt-2 text-xs text-hitam-700">
+                    <span className="block truncate font-mono text-[10px] text-hitam-500">{url}</span>
+                    <input type="file" accept=".pdf,.txt,application/pdf,text/plain" aria-label={`File artikel cadangan untuk ${url}`} onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      setUploadedFiles((current) => {
+                        const next = { ...current };
+                        if (file) next[url] = file; else delete next[url];
+                        return next;
+                      });
+                    }} className="mt-1 block w-full text-xs" />
+                    {uploadedFiles[url] && <span className="mt-1 block">File cadangan: {uploadedFiles[url].name} <button type="button" onClick={() => setUploadedFiles((current) => { const next = { ...current }; delete next[url]; return next; })} className="ml-2 underline">Hapus</button></span>}
+                  </div>
+                ))}
+                <p className="text-[11px] leading-5 text-hitam-500">Isi file digunakan hanya bila URL gagal dibaca. Radar tidak memeriksa apakah file sama dengan artikel di URL; laporan akan menandainya sebagai unggahan pengguna.</p>
+              </div>
+            )}
             {mode === "BANDINGKAN_SUMBER" && urlEntries.length > 0 && (
               <div className="mt-3 grid gap-2 border border-hitam-200 bg-kertas-100 p-3 text-xs text-hitam-700 sm:grid-cols-3">
                 <div><span className="block font-mono text-[10px] uppercase tracking-wider text-hitam-500">Unik</span><strong className="mt-1 block text-base text-hitam-900">{uniqueUrls.length}/10</strong></div>
@@ -395,7 +433,7 @@ export function RadarDashboard({
                 <p className="sm:col-span-3 border-t border-hitam-200 pt-2 leading-5">Radar menyimpan URL unik dan menandai sumber yang gagal diambil. Perbedaan narasi selalu ditampilkan bersama sumber asalnya.</p>
               </div>
             )}
-          </label>
+          </div>
           <button type="submit" disabled={busy || !hasKey || !encryptionReady || !databaseReady} className="min-h-11 border border-hitam-900 bg-hitam-900 px-5 font-semibold text-white transition-colors hover:bg-gmnimerah-700 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? "Membaca artikel…" : mode === "BEDAH_BAHASA" ? "Bedah artikel" : "Bandingkan artikel"}
           </button>

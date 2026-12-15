@@ -7,13 +7,15 @@ import {
   dekripsiPesan,
   simpanPesanCache,
   ambilPesanCache,
+  hapusPesanCache,
 } from "@/lib/e2ee-klien";
 
 type PesanItem = {
   id: string;
   isi: string;
-  status: "TERKIRIM" | "DIBACA" | "DIHAPUS";
+  status: "TERKIRIM" | "DIBACA" | "DIHAPUS" | "GAGAL";
   tanggal: string;
+  disappearAt?: string | null;
   pengirimId: string;
   pengirim: { id: string; namaLengkap: string; username: string };
   nonce?: string | null;
@@ -56,6 +58,8 @@ export function JendelaChat({
   onKembali,
   kunciVersiMap,
   kunciAes,
+  modeBurner = false,
+  burnerTtlAt,
 }: {
   percakapanId: string | null;
   lawan: LawanBicara;
@@ -65,19 +69,21 @@ export function JendelaChat({
   memuat: boolean;
   /** Pesan kegagalan memuat riwayat (null/undefined = tidak ada error). */
   eror?: string | null;
-  onTerkirim: (p: PesanItem) => void;
+  onTerkirim: (p: PesanItem) => void | Promise<void>;
   onKembali: () => void;
   /** Map versi kunci -> CryptoKey AES untuk dekripsi multi-versi (forward secrecy). */
   kunciVersiMap?: Map<number, CryptoKey> | null;
   /** Kunci simetri AES-GCM terbaru untuk enkripsi pesan baru (E2EE). */
   kunciAes?: CryptoKey | null;
+  modeBurner?: boolean;
+  burnerTtlAt?: string | null;
 }) {
   const bawahRef = useRef<HTMLDivElement>(null);
   const [pesan, setPesan] = useState<PesanItem[]>(pesanMentah);
 
   // Muat dari cache lokal jika ada (offline-first).
   useEffect(() => {
-    if (!percakapanId) return;
+    if (!percakapanId || modeBurner) return;
     void (async () => {
       const cache = await ambilPesanCache(percakapanId);
       if (cache.length > 0) {
@@ -96,7 +102,15 @@ export function JendelaChat({
     })().catch((error: unknown) => {
       console.error("[pesan] Gagal memuat cache lokal:", error);
     });
-  }, [percakapanId]);
+  }, [percakapanId, modeBurner]);
+
+  useEffect(() => {
+    if (percakapanId && modeBurner) {
+      void hapusPesanCache(percakapanId).catch((error: unknown) => {
+        console.error("[pesan] Gagal membersihkan cache Burner:", error);
+      });
+    }
+  }, [percakapanId, modeBurner]);
 
   // Dekripsi pesan E2EE dengan semua versi kunci yang tersedia (forward secrecy).
   const dekripsiSemua = useCallback(async (): Promise<PesanItem[]> => {
@@ -121,7 +135,7 @@ export function JendelaChat({
             const isiDekrip = await dekripsiPesan(p.isi, p.nonce, kunci);
             hasil.push({ ...p, isi: isiDekrip });
             // Simpan ke cache lokal untuk offline.
-            if (percakapanId) {
+            if (percakapanId && !modeBurner && !p.disappearAt) {
               void simpanPesanCache(percakapanId, {
               id: p.id,
               isi: isiDekrip,
@@ -142,7 +156,7 @@ export function JendelaChat({
       }
     }
     return hasil;
-  }, [pesanMentah, kunciVersiMap, percakapanId]);
+  }, [pesanMentah, kunciVersiMap, percakapanId, modeBurner]);
 
   useEffect(() => {
     let aktif = true;
@@ -160,29 +174,30 @@ export function JendelaChat({
 
   if (!percakapanId) {
     return (
-      <div className="flex min-h-[420px] flex-1 flex-col items-center justify-center border-2 border-hitam-900 bg-white p-8 text-center">
-        <p className="font-serif text-xl font-bold text-hitam-900">
-          Pilih percakapan
-        </p>
-        <p className="mt-2 max-w-sm text-sm text-hitam-500">
-          Pilih room di panel kiri, atau cari kader untuk memulai obrolan baru.
+      <div className="flex min-h-[420px] flex-1 flex-col items-center justify-center rounded-2xl border border-hitam-200 bg-white p-8 text-center md:min-h-0">
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-gmnimerah-50 text-gmnimerah-600">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-8 w-8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M7 8h10M7 12h6m-8 8 3.5-3H18a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v11a3 3 0 0 0 2 2.83V20Z" /></svg>
+        </span>
+        <p className="mt-4 font-serif text-xl font-bold text-hitam-900">Mulai percakapan</p>
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-hitam-500">
+          Pilih seseorang dari daftar atau cari nama kader untuk membuka obrolan pribadi.
         </p>
       </div>
     );
   }
 
   return (
-    <section className="flex min-h-[420px] flex-1 flex-col border-2 border-hitam-900 bg-white">
-      <header className="flex items-center gap-3 border-b-2 border-hitam-900 bg-kertas-100 px-4 py-3">
+    <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-2xl border border-hitam-200 bg-white shadow-sm md:min-h-0">
+      <header className="flex items-center gap-3 border-b border-hitam-100 bg-white px-4 py-3">
         <button
           type="button"
           onClick={onKembali}
           aria-label="Kembali ke daftar percakapan"
-          className="border-2 border-hitam-900 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 md:hidden"
+          className="rounded-lg border border-hitam-200 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-900 md:hidden"
         >
           &larr;
         </button>
-        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden border-2 border-hitam-900 bg-hitam-900 font-serif text-lg font-extrabold text-white/80">
+        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-hitam-100 font-serif text-lg font-extrabold text-hitam-700">
           {lawan?.fotoProfil ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -214,7 +229,12 @@ export function JendelaChat({
           Pesan baru dinonaktifkan karena interaksi dibatasi oleh pengaturan blokir. Riwayat lama tetap dapat dibaca.
         </p>
       )}
-      <div className="flex max-h-[52vh] min-h-[280px] flex-1 flex-col gap-2 overflow-y-auto bg-kertas-100 p-4">
+      {modeBurner && (
+        <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+          Burner aktif{burnerTtlAt ? ` · kedaluwarsa ${new Date(burnerTtlAt).toLocaleString("id-ID")}` : ""}: room terkunci saat kedaluwarsa; penghapusan permanen dari server dapat tertunda hingga sekitar 25 jam. Perangkat lain atau tangkapan layar dapat tetap menyimpan salinan.
+        </p>
+      )}
+      <div className="flex min-h-[280px] flex-1 flex-col gap-3 overflow-y-auto bg-kertas-50 p-4 md:min-h-0">
         {eror ? (
           <p
             role="alert"
@@ -241,9 +261,10 @@ export function JendelaChat({
                 <div
                   className={`max-w-[75%] border-2 px-3 py-2 ${
                     milikku
-                      ? "border-hitam-900 bg-hitam-900 text-white"
-                      : "border-hitam-900 bg-white text-hitam-900"
+                      ? "border-gmnimerah-500 bg-gmnimerah-500 text-white"
+                      : "border-hitam-100 bg-white text-hitam-900 shadow-sm"
                   }`}
+                  style={{ borderRadius: milikku ? "1rem 1rem 0.25rem 1rem" : "1rem 1rem 1rem 0.25rem" }}
                 >
                   <p className="whitespace-pre-line text-sm leading-relaxed">
                     {p.isi}
@@ -256,7 +277,7 @@ export function JendelaChat({
                     {fmtJam(p.tanggal)}
                     {milikku && (
                       <span className="ml-1">
-                        {p.status === "DIBACA" ? "- Dibaca" : "- Terkirim"}
+                        {p.status === "GAGAL" ? "- Gagal dikirim" : p.status === "DIBACA" ? "- Dibaca" : "- Terkirim"}
                       </span>
                     )}
                   </p>

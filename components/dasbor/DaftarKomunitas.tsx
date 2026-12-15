@@ -13,7 +13,7 @@ type RuangIsu = {
   sudahGabung: boolean;
 };
 
-export function DaftarKomunitas({ ruang: awal }: { ruang: RuangIsu[] }) {
+export function DaftarKomunitas({ ruang: awal, fokusIsu }: { ruang: RuangIsu[]; fokusIsu?: string }) {
   const [ruang, setRuang] = useState(awal);
   const [memuatId, setMemuatId] = useState<string | null>(null);
   const [eror, setEror] = useState<string | null>(null);
@@ -54,15 +54,17 @@ export function DaftarKomunitas({ ruang: awal }: { ruang: RuangIsu[] }) {
   if (ruang.length === 0) {
     return (
       <div className="border-2 border-dashed border-hitam-300 bg-white px-5 py-10 text-center">
-        <h2 className="font-serif text-xl font-bold text-hitam-900">Belum ada ruang isu</h2>
+        <h2 className="font-serif text-xl font-bold text-hitam-900">{fokusIsu ? `Belum ada ruang aktif untuk isu ${fokusIsu}` : "Belum ada ruang isu"}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-hitam-500">
-          Pengelola akan membuka ruang setelah ada moderator dan tujuan diskusi yang jelas.
+          {fokusIsu
+            ? "Kamu tetap bisa membaca tulisan dan gagasan kader tentang isu ini."
+            : "Pengelola akan membuka ruang setelah ada moderator dan tujuan diskusi yang jelas."}
         </p>
         <Link
-          href="/dasbor/feed"
+          href={fokusIsu ? `/cari?q=${encodeURIComponent(fokusIsu)}` : "/dasbor/feed"}
           className="mt-5 inline-flex min-h-11 items-center justify-center bg-gmnimerah-600 px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-gmnimerah-700"
         >
-          Sementara, lihat Suara Kader
+          {fokusIsu ? "Cari tulisan tentang isu ini" : "Sementara, lihat Suara Kader"}
         </Link>
       </div>
     );

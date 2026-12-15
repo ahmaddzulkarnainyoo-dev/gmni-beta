@@ -6,10 +6,19 @@ import { DaftarKomunitas } from "@/components/dasbor/DaftarKomunitas";
 export const metadata: Metadata = { title: "Komunitas Isu" };
 export const dynamic = "force-dynamic";
 
-export default async function HalamanKomunitas() {
+export default async function HalamanKomunitas({
+  searchParams,
+}: {
+  searchParams: Promise<{ isu?: string | string[] }>;
+}) {
   const user = await requirePermission("artikel.buat");
+  const params = await searchParams;
+  const slugIsu = Array.isArray(params.isu) ? params.isu[0] : params.isu;
+  const tagIsu = slugIsu
+    ? await prisma.tag.findUnique({ where: { slug: slugIsu }, select: { id: true, nama: true } })
+    : null;
   const ruang = await prisma.ruangKomunitas.findMany({
-    where: { aktif: true },
+    where: { aktif: true, ...(tagIsu ? { tagId: tagIsu.id } : {}) },
     orderBy: [{ nama: "asc" }],
     select: {
       id: true,
@@ -40,6 +49,7 @@ export default async function HalamanKomunitas() {
         </p>
       </header>
       <DaftarKomunitas
+        fokusIsu={tagIsu?.nama}
         ruang={ruang.map((item) => ({
           id: item.id,
           nama: item.nama,

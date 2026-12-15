@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type KaderItem = {
   id: string;
@@ -58,8 +58,17 @@ export function DaftarPercakapan({
   onCobaLagi?: () => void;
 }) {
   const [cari, setCari] = useState("");
+  const [filterAktif, setFilterAktif] = useState<"semua" | "belum-dibaca">("semua");
   const [hasil, setHasil] = useState<KaderItem[]>([]);
   const [mencari, setMencari] = useState(false);
+  const inputCariRef = useRef<HTMLInputElement>(null);
+  const q = cari.trim().toLocaleLowerCase("id-ID");
+  const roomDitampilkan = room.filter((r) => {
+    if (filterAktif === "belum-dibaca" && r.belumDibaca === 0) return false;
+    return !q || `${r.lawan?.namaLengkap ?? ""} ${r.lawan?.username ?? ""}`
+      .toLocaleLowerCase("id-ID")
+      .includes(q);
+  });
 
   useEffect(() => {
     const q = cari.trim();
@@ -87,21 +96,32 @@ export function DaftarPercakapan({
 
   return (
     <aside
-      className={`flex w-full flex-col border-2 border-hitam-900 bg-white md:w-72 md:shrink-0 ${
+      aria-label="Daftar pesan"
+      className={`flex w-full flex-col overflow-hidden rounded-2xl border border-hitam-200 bg-white shadow-sm md:h-full md:w-[21rem] md:shrink-0 ${
         tersembunyiMobile ? "hidden md:flex" : "flex"
       }`}
     >
-      <div className="border-b-2 border-hitam-900 p-3">
+      <div className="border-b border-hitam-100 p-4">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="font-serif text-2xl font-extrabold text-hitam-900">Pesan</h2>
+            <p className="mt-0.5 text-xs text-hitam-500">Percakapan pribadi antar kader</p>
+          </div>
+          <button type="button" onClick={() => inputCariRef.current?.focus()} aria-label="Tulis pesan baru" className="grid h-10 w-10 place-items-center rounded-full bg-gmnimerah-50 text-gmnimerah-700 transition hover:bg-gmnimerah-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gmnimerah-500">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m-7-7h14" /></svg>
+          </button>
+        </div>
         <label className="block">
-          <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-hitam-600">
-            Cari kader / mulai baru
+          <span className="sr-only">
+            Cari percakapan atau kader
           </span>
           <input
+            ref={inputCariRef}
             type="search"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
-            placeholder="Ketik nama atau @username..."
-            className="w-full border-2 border-hitam-900 bg-kertas-100 px-3 py-2 font-sans text-sm text-hitam-900 outline-none placeholder:text-hitam-400 focus:border-gmnimerah-500"
+            placeholder="Cari orang atau mulai pesan"
+            className="w-full rounded-xl border border-hitam-200 bg-kertas-50 px-4 py-3 font-sans text-sm text-hitam-900 outline-none transition focus:border-gmnimerah-500 focus:bg-white focus:ring-2 focus:ring-gmnimerah-100 placeholder:text-hitam-400"
           />
         </label>
         {cari.trim().length >= 2 && (
@@ -143,6 +163,23 @@ export function DaftarPercakapan({
         )}
       </div>
 
+      <div className="flex gap-2 px-4 py-3" role="group" aria-label="Filter percakapan">
+        {([
+          ["semua", "Semua"],
+          ["belum-dibaca", "Belum dibaca"],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={filterAktif === id}
+            onClick={() => setFilterAktif(id)}
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${filterAktif === id ? "bg-hitam-900 text-white" : "bg-kertas-100 text-hitam-600 hover:bg-hitam-100"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {eror && (
         <div className="border-b-2 border-gmnimerah-500 bg-gmnimerah-50 px-3 py-2">
           <p role="alert" className="text-xs font-semibold text-gmnimerah-700">
@@ -160,30 +197,32 @@ export function DaftarPercakapan({
         </div>
       )}
 
-      <ul className="max-h-[60vh] flex-1 divide-y divide-hitam-100 overflow-y-auto md:max-h-none">
+      <ul className="min-h-0 flex-1 divide-y divide-hitam-100 overflow-y-auto">
         {memuat ? (
           <li className="p-5 text-center text-sm text-hitam-400" role="status">
             Memuat percakapan...
           </li>
-        ) : room.length === 0 ? (
+        ) : roomDitampilkan.length === 0 ? (
           <li className="p-5 text-center text-sm text-hitam-400">
-            Belum ada percakapan. Cari kader di atas untuk mulai mengobrol.
+            {filterAktif === "belum-dibaca" && room.length > 0
+              ? "Tidak ada pesan yang belum dibaca."
+              : "Belum ada percakapan. Cari nama kader untuk mulai mengobrol."}
           </li>
         ) : (
-          room.map((r) => {
+          roomDitampilkan.map((r) => {
             const aktif = r.id === aktifId;
             return (
               <li key={r.id}>
                 <button
                   type="button"
                   onClick={() => onPilih(r.id)}
-                  className={`flex w-full items-center gap-3 px-3 py-3 text-left transition-colors ${
+                  className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors ${
                     aktif
-                      ? "bg-hitam-900 text-white"
-                      : "bg-white hover:bg-kertas-100"
+                      ? "bg-gmnimerah-50"
+                      : "bg-white hover:bg-kertas-50"
                   }`}
                 >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden border-2 border-hitam-900 bg-hitam-900 font-serif text-lg font-extrabold text-white/80">
+                  <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-hitam-100 font-serif text-lg font-extrabold text-hitam-600 ring-1 ring-black/5">
                     {r.lawan?.fotoProfil ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -199,7 +238,7 @@ export function DaftarPercakapan({
                     <span className="flex items-center justify-between gap-2">
                       <span
                         className={`truncate text-sm font-bold ${
-                          aktif ? "text-white" : "text-hitam-900"
+                          aktif ? "text-gmnimered-700" : "text-hitam-900"
                         }`}
                       >
                         {r.lawan?.namaLengkap ?? "Kader"}
@@ -212,7 +251,7 @@ export function DaftarPercakapan({
                     </span>
                     <span
                       className={`mt-0.5 block truncate text-xs ${
-                        aktif ? "text-white/70" : "text-hitam-500"
+                          aktif ? "text-hitam-600" : "text-hitam-500"
                       }`}
                     >
                       {r.pesanTerakhir

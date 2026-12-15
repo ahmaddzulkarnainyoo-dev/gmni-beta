@@ -8,11 +8,12 @@ import { scrapeUrl, ScrapeError } from "@/lib/scrape";
 import { pesanRadar, RADAR_ERROR } from "@/lib/radar-errors";
 import { lewatRateLimit } from "@/lib/rate-limit";
 import { pulihkanAnalisisRadarUsang } from "@/lib/radar-recovery";
+import { bacaSumberUnggahan, RadarUploadError } from "@/lib/radar-upload";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type PreviewCluster = { id: string; label: string; keywords: string[]; sourceUrls: string[] };
+type PreviewCluster = { id: string; label: string; keywords: string[]; sourceUrls: string[]; reason: string };
 
 function balasanAkses(status: number) {
   return NextResponse.json(
@@ -56,10 +57,25 @@ export async function POST(request: Request) {
   }
 
   let body: { mode?: unknown; topik?: unknown; urls?: unknown; previewClusters?: unknown };
+  let uploadForm: FormData | null = null;
   try {
-    body = (await request.json()) as { mode?: unknown; topik?: unknown; urls?: unknown; previewClusters?: unknown };
-  } catch {
-    return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
+    if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+      const form = await request.formData();
+      uploadForm = form;
+      const rawUrls = form.get("urls");
+      const rawClusters = form.get("previewClusters");
+      const formUrls = typeof rawUrls === "string" ? JSON.parse(rawUrls) : [];
+      body = {
+        mode: form.get("mode"),
+        topik: form.get("topik"),
+        urls: formUrls,
+        previewClusters: typeof rawClusters === "string" ? JSON.parse(rawClusters) : [],
+      };
+    } else {
+      body = (await request.json()) as { mode?: unknown; topik?: unknown; urls?: unknown; previewClusters?: unknown };
+    }
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof RadarUploadError ? pesanRadar(error.code) : "Format permintaan tidak valid." }, { status: 400 });
   }
   const mode = body.mode;
   const topik = typeof body.topik === "string" ? body.topik.trim() : "";
@@ -78,6 +94,7 @@ export async function POST(request: Request) {
           label: value.label.trim().slice(0, 180) || "Narasi",
           keywords: value.keywords.filter((keyword): keyword is string => typeof keyword === "string").map((keyword) => keyword.trim().slice(0, 60)).filter(Boolean).slice(0, 8),
           sourceUrls: [...new Set(sourceUrls)],
+          reason: typeof value.reason === "string" ? value.reason.trim().slice(0, 500) : "Pengelompokan eksploratif berdasarkan kemiripan kosakata; bukan bukti framing atau koordinasi.",
         }];
       })
     : [];
@@ -110,6 +127,28 @@ export async function POST(request: Request) {
   const key = await prisma.aiApiKey.findUnique({ where: { userId: access.user.id } });
   if (!key) return NextResponse.json({ error: pesanRadar("API_KEY_KOSONG") }, { status: 400 });
 
+  const fetched = await Promise.all(urls.map(async (url) => {
+    try {
+      return { ok: true as const, url, data: await scrapeUrl(url), fileName: null as string | null };
+    } catch (error) {
+      const code = error instanceof ScrapeError ? error.code : "SCRAPE_GAGAL";
+      return { ok: false as const, url, code };
+    }
+  }));
+  if (uploadForm) {
+    try {
+      const uploadedSources = await bacaSumberUnggahan(uploadForm, urls, new Set(fetched.filter((item) => !item.ok).map((item) => item.url)));
+      const uploadsByUrl = new Map(uploadedSources.map((source) => [source.url, source]));
+      for (let index = 0; index < fetched.length; index += 1) {
+        const item = fetched[index];
+        const upload = !item.ok ? uploadsByUrl.get(item.url) : undefined;
+        if (upload && !item.ok) fetched[index] = { ok: true as const, url: item.url, data: { url: item.url, judul: upload.title, tanggal: null, teks: upload.text }, fileName: upload.fileName };
+      }
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof RadarUploadError ? pesanRadar(error.code) : "Format permintaan tidak valid." }, { status: 400 });
+    }
+  }
+
   const laporan = await prisma.radarLaporan.create({
     data: {
       userId: access.user.id,
@@ -121,21 +160,13 @@ export async function POST(request: Request) {
   });
 
   try {
-    const fetched = await Promise.all(urls.map(async (url) => {
-      try {
-        return { ok: true as const, url, data: await scrapeUrl(url) };
-      } catch (error) {
-        const code = error instanceof ScrapeError ? error.code : "SCRAPE_GAGAL";
-        return { ok: false as const, url, code };
-      }
-    }));
-
     const sources = await Promise.all(fetched.map((item) =>
       prisma.radarSumber.create({
         data: {
           laporanId: laporan.id,
           url: item.ok ? item.data.url : item.url,
           judul: item.ok ? item.data.judul : null,
+          fileName: item.ok ? item.fileName : null,
           tanggal: item.ok ? item.data.tanggal : null,
           status: item.ok
             ? StatusRadarSumber.BERHASIL
@@ -154,6 +185,9 @@ export async function POST(request: Request) {
         : [],
     );
     if (!usable.length) throw new Error("RADAR_ANALISIS_GAGAL");
+    if (mode === ModeRadar.BANDINGKAN_SUMBER && usable.length < 2) {
+      throw new Error("RADAR_SUMBER_KURANG");
+    }
 
     if (mode === ModeRadar.BEDAH_BAHASA) {
       const result = await analisisBahasaRadar(
@@ -197,7 +231,7 @@ export async function POST(request: Request) {
         dekripsiApiKey(key.encryptedKey),
         topik,
         usable,
-        previewClusters,
+        previewClusters.map(({ id, label, keywords, sourceUrls }) => ({ id, label, keywords, sourceUrls })),
       );
       const sourceIdByUrl = new Map<string, string>();
       fetched.forEach((item, index) => {
@@ -212,7 +246,7 @@ export async function POST(request: Request) {
         return [{
           jenis: "KLUSTER_NARASI" as const,
           judul: cluster.label,
-          deskripsi: `Cluster awal berdasarkan kemiripan kosakata pada ${sourceIds.length} sumber${cluster.keywords.length ? `; kata kunci: ${cluster.keywords.join(", ")}` : ""}. Ini adalah pengelompokan eksploratif, bukan bukti koordinasi atau kesamaan niat.`,
+          deskripsi: `${cluster.reason} ${sourceIds.length} sumber terhubung${cluster.keywords.length ? `; kata kunci: ${cluster.keywords.join(", ")}` : ""}. Pengelompokan eksploratif ini bukan bukti koordinasi atau kesamaan niat.`,
           confidence: Math.min(0.95, sourceIds.length / Math.max(1, usable.length)),
           sumberIds: sourceIds,
         }];

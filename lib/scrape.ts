@@ -123,7 +123,7 @@ async function ambilHtml(url: URL, redirectKe = 0): Promise<{ url: URL; html: st
         if (status >= 300 && status < 400 && response.headers.location) {
           response.resume();
           if (redirectKe >= BATAS_REDIRECT) {
-            reject(new ScrapeError("SCRAPE_GAGAL"));
+            reject(new ScrapeError("SCRAPE_REDIRECT_LIMIT"));
             return;
           }
           let next: URL;
@@ -138,7 +138,12 @@ async function ambilHtml(url: URL, redirectKe = 0): Promise<{ url: URL; html: st
         }
         if (status < 200 || status >= 300) {
           response.resume();
-          reject(new ScrapeError("SCRAPE_GAGAL"));
+          reject(new ScrapeError(
+            status === 401 || status === 403 ? "SCRAPE_AKSES_DITOLAK"
+              : status === 402 || status === 451 ? "SCRAPE_AKSES_TERBATAS"
+                : status === 404 || status === 410 ? "SCRAPE_TIDAK_DITEMUKAN"
+                  : status === 429 ? "SCRAPE_RATE_LIMIT" : "SCRAPE_GAGAL",
+          ));
           return;
         }
 
@@ -209,7 +214,7 @@ export async function scrapeUrl(raw: string): Promise<HasilScrape> {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, BATAS_TEKS);
-  if (teks.length < 120) throw new ScrapeError("SCRAPE_GAGAL");
+  if (teks.length < 120) throw new ScrapeError("SCRAPE_KONTEN_TIPIS");
 
   return { url: url.toString(), judul: judul.slice(0, 500), tanggal, teks };
 }

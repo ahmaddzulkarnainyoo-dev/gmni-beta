@@ -179,12 +179,10 @@ export async function setBurnerRoom(
   data: {
     modeBurner?: boolean;
     ttlAt?: string;
-    burnAfterRead?: boolean;
   },
 ): Promise<{
   modeBurner: boolean;
   ttlAt: string | null;
-  burnAfterRead: boolean;
 }> {
   const res = await fetch(`/api/pesan/${percakapanId}/burner`, {
     method: "POST",
@@ -200,7 +198,6 @@ export async function setBurnerRoom(
     percakapan?: {
       modeBurner: boolean;
       ttlAt: string | null;
-      burnAfterRead: boolean;
     };
   };
   if (!hasil.ok || !hasil.percakapan) {

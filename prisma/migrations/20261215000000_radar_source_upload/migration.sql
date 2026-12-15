@@ -1,0 +1,2 @@
+ALTER TABLE "RadarSumber"
+ADD COLUMN "fileName" VARCHAR(180);

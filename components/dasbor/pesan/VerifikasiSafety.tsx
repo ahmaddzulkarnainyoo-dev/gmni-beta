@@ -13,8 +13,8 @@ import { safetyNumber } from "@/lib/enkripsi";
  */
 const EVENT_VERIFIKASI = "safety-verification-change";
 
-function ambilStatusVerifikasi(kunci: string): boolean {
-  return window.localStorage.getItem(kunci) === "1";
+function ambilStatusVerifikasi(kunci: string): string {
+  return window.localStorage.getItem(kunci) ?? "";
 }
 
 export function VerifikasiSafety({
@@ -31,7 +31,7 @@ export function VerifikasiSafety({
   const [eror, setEror] = useState<string | null>(null);
 
   const kunciVerifikasi = `safety_${lawanId}`;
-  const terverifikasi = useSyncExternalStore(
+  const nilaiTerverifikasi = useSyncExternalStore(
     (beriTahu) => {
       window.addEventListener("storage", beriTahu);
       window.addEventListener(EVENT_VERIFIKASI, beriTahu);
@@ -41,8 +41,9 @@ export function VerifikasiSafety({
       };
     },
     () => ambilStatusVerifikasi(kunciVerifikasi),
-    () => false,
+    () => "",
   );
+  const terverifikasi = Boolean(safety && safety === nilaiTerverifikasi);
 
   useEffect(() => {
     // Hitung safety number dari kunci publik lawan (jika tersedia).
@@ -58,11 +59,13 @@ export function VerifikasiSafety({
           setMemuat(false);
         }
       })();
+    } else {
+      setSafety("");
     }
   }, [lawanId, lawanKunciPublikB64, kunciVerifikasi]);
 
   const verifikasi = () => {
-    localStorage.setItem(kunciVerifikasi, "1");
+    localStorage.setItem(kunciVerifikasi, safety);
     window.dispatchEvent(new Event(EVENT_VERIFIKASI));
   };
 

@@ -37,6 +37,18 @@ export async function GET(
     );
   }
 
+  const ruang = await prisma.percakapan.findUnique({
+    where: { id: percakapanId },
+    select: { modeBurner: true, ttlAt: true },
+  });
+  if (ruang?.modeBurner && ruang.ttlAt && ruang.ttlAt <= new Date()) {
+    await prisma.percakapan.delete({ where: { id: percakapanId } });
+    return NextResponse.json(
+      { error: "Room Burner sudah kedaluwarsa dan pesannya telah dihapus." },
+      { status: 410 },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const batasMentah = Number(searchParams.get("batas") ?? "30");
   const batas = Number.isFinite(batasMentah)
@@ -45,6 +57,9 @@ export async function GET(
   const setelah = searchParams.get("setelah");
   const acuanSetelah = setelah ? new Date(setelah) : null;
   const modePolling = acuanSetelah && !Number.isNaN(acuanSetelah.getTime());
+  const belumKedaluwarsa = {
+    OR: [{ disappearAt: null }, { disappearAt: { gt: new Date() } }],
+  };
 
   // Polling: pesan baru setelah cursor. Paging awal: N pesan terbaru.
   const selectPesan = {
@@ -55,6 +70,7 @@ export async function GET(
     status: true,
     tanggal: true,
     disappearAt: true,
+    versiKunci: true,
     diubahAt: true,
     pengirimId: true,
     pengirim: {
@@ -67,6 +83,7 @@ export async function GET(
         where: {
           percakapanId,
           tanggal: { gt: acuanSetelah as Date },
+          ...belumKedaluwarsa,
         },
         orderBy: { tanggal: "asc" },
         take: BATAS_MAKS,
@@ -74,7 +91,7 @@ export async function GET(
       })
     : (
         await prisma.pesan.findMany({
-          where: { percakapanId },
+          where: { percakapanId, ...belumKedaluwarsa },
           orderBy: { tanggal: "desc" },
           take: batas,
           select: selectPesan,
